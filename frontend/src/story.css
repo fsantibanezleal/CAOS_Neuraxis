@@ -1,3 +1,7 @@
+.nx-story {
+  min-height: 110dvh;
+}
+
 .nx-story-stage {
   position: relative;
   display: flex;
@@ -156,8 +160,8 @@
 
 .nx-story-seed-point {
   position: absolute;
-  width: 15px;
-  height: 15px;
+  width: 22px;
+  height: 22px;
   transform: translate(-50%, 50%);
   border: 2px solid var(--color-surface);
   border-radius: 50%;
@@ -166,9 +170,44 @@
 }
 
 .nx-story-seed-point.is-cursor {
-  outline: 3px solid var(--color-fg);
-  outline-offset: 2px;
-  background: var(--color-bad);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  background: var(--color-accent);
+}
+
+.nx-story-seed-scatter .nx-story-seed-point {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+}
+
+.nx-story-method-selectors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.35rem;
+}
+
+.nx-story-method-selectors button {
+  min-height: 30px;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font: 600 0.72rem var(--font-mono);
+}
+
+.nx-story-method-selectors button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.nx-story-cursor-value {
+  display: block;
+  color: var(--color-accent);
+  font: 600 0.8rem var(--font-mono);
 }
 
 .nx-story-seed-axis-title {
@@ -314,6 +353,12 @@
 
   .nx-story-node {
     transition: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .nx-story-decision-grid {
+    grid-template-columns: 1fr;
   }
 }
 

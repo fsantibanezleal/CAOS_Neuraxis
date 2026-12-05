@@ -411,26 +411,54 @@ function MetricBars({
   title,
   rows,
   max,
+  selectionPrefix = '',
 }: {
   title: { en: string; es: string };
   rows: BarDatum[];
   max: number;
+  selectionPrefix?: string;
 }) {
+  const lang = useShellLang();
   const select = useLinkedView((state) => state.select);
+  const selected = useLinkedView((state) => state.selectedId);
   const cursor = useLinkedView((state) => state.cursor);
   const scrub = useLinkedView((state) => state.scrub);
+  const linkedRows = rows.map((row) => {
+    const id = `${selectionPrefix}${row.id}`;
+    return { ...row, id, highlight: selected === id };
+  });
   return (
     <PlotCard title={title} lane="replay" provenance="real">
       <BarChart
         title={title}
-        data={rows}
+        data={linkedRows}
         axis={{
           label: { en: 'Successful episodes', es: 'Episodios exitosos' },
           unit: { en: 'episodes', es: 'episodios' },
           range: [0, max],
         }}
-        onSelect={(item) => select(item, 'scene')}
       />
+      <div
+        className="nx-story-method-selectors"
+        role="group"
+        aria-label={lang === 'es' ? 'Seleccionar método' : 'Select method'}
+      >
+        {linkedRows.map((row) => (
+          <button
+            type="button"
+            key={row.id}
+            title={`${pick(row.label, lang)}: ${formatNumber(row.value, lang)}`}
+            aria-label={`${pick(row.label, lang)}: ${formatNumber(row.value, lang)}`}
+            aria-pressed={selected === row.id}
+            data-linked-id={row.id}
+            data-linked-view="scene"
+            data-linked-selected={selected === row.id ? 'true' : 'false'}
+            onClick={() => select(row.id, 'scene')}
+          >
+            {row.id.replace(selectionPrefix, '')}
+          </button>
+        ))}
+      </div>
       <div className="nx-story-seed-track" role="group" aria-label={pick(title, 'en')}>
         {Array.from({ length: 10 }, (_, seed) => (
           <button
@@ -438,6 +466,8 @@ function MetricBars({
             key={seed}
             aria-pressed={(cursor ?? 0) === seed}
             data-seed={seed}
+            data-linked-cursor-marker={cursor === seed ? '' : undefined}
+            data-linked-cursor-position={cursor === seed ? cursor : undefined}
             onClick={() => scrub(seed)}
           >
             {seed + 1}
@@ -523,6 +553,8 @@ function SeedDispersion() {
                     aria-label={`${lang === 'es' ? 'Grupo' : 'Group'} ${seed + 1}: ${rate}`}
                     aria-pressed={cursor === seed}
                     data-seed={seed}
+                    data-linked-cursor-marker={cursor === seed ? '' : undefined}
+                    data-linked-cursor-position={cursor === seed ? cursor : undefined}
                     onClick={() => {
                       scrub(seed);
                       select(row.id, 'scene');
@@ -597,6 +629,13 @@ function Panel({
           onChange={(event) => scrub(Number(event.target.value))}
           data-linked-cursor=""
         />
+        <output
+          className="nx-story-cursor-value"
+          data-linked-cursor-marker=""
+          data-linked-cursor-position={cursor ?? 0}
+        >
+          {lang === 'es' ? `Grupo ${Number(cursor ?? 0) + 1}` : `Group ${Number(cursor ?? 0) + 1}`}
+        </output>
       </label>
       <small>
         {lang === 'es'
@@ -1044,10 +1083,12 @@ function StoryContent() {
         >
           <div className="nx-story-gate-plot">
             <div className="nx-story-gate-axis">
-              <span>0.0</span>
-              <span>0.5</span>
-              <span>1.0</span>
-              <span>1.01 {lang === 'es' ? 'umbral' : 'threshold'}</span>
+              <span>{formatNumber(0, lang, { decimals: 1 })}</span>
+              <span>{formatNumber(0.5, lang, { decimals: 1 })}</span>
+              <span>{formatNumber(1, lang, { decimals: 1 })}</span>
+              <span>
+                {formatNumber(1.01, lang, { decimals: 2 })} {lang === 'es' ? 'umbral' : 'threshold'}
+              </span>
             </div>
             <div className="nx-story-gate-track">
               <i style={{ left: '100%' }} />
@@ -1116,14 +1157,15 @@ function StoryContent() {
           <div className="nx-story-decision-grid">
             <MetricBars
               title={{ en: 'Core: success episodes', es: 'Matriz principal: episodios exitosos' }}
+              selectionPrefix="core-"
               rows={[
                 {
-                  id: 'core-M01',
+                  id: 'M01',
                   label: { en: 'M01 guarded FSM', es: 'M01 máquina de estados' },
                   value: m01.successes,
                 },
                 {
-                  id: 'core-M12',
+                  id: 'M12',
                   label: { en: 'M12 proposed', es: 'M12 propuesto' },
                   value: m12.successes,
                 },
@@ -1135,14 +1177,15 @@ function StoryContent() {
                 en: 'Transfer: held-out episodes',
                 es: 'Transferencia: episodios reservados',
               }}
+              selectionPrefix="transfer-"
               rows={[
                 {
-                  id: 'transfer-M04',
+                  id: 'M04',
                   label: { en: 'M04 boosted tree', es: 'M04 árbol potenciado' },
                   value: transferM04.successes,
                 },
                 {
-                  id: 'transfer-M12',
+                  id: 'M12',
                   label: { en: 'M12 proposed', es: 'M12 propuesto' },
                   value: transferM12.successes,
                 },
@@ -1219,7 +1262,7 @@ function StoryContent() {
       className="nx-story"
       steps={steps}
       activeId={stepContent[routeStep] ? routeStep : 'system'}
-      mobileStageMinHeight={900}
+      mobileStageMinHeight={680}
       onStepChange={(next) => navigate(`/story/${next}`)}
       onExit={() => {
         const selectedMethod = /^M\d+/.exec(selected ?? '')?.[0];
