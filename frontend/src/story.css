@@ -1,0 +1,243 @@
+.nx-story-stage {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.nx-story-callouts {
+  flex: 0 0 auto;
+}
+
+.nx-story-drawing {
+  display: grid;
+  min-height: 300px;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-items: stretch;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.nx-story-loop {
+  width: min(100%, 1120px);
+  height: auto;
+  margin: auto;
+  overflow: visible;
+  color: var(--color-accent);
+}
+
+.nx-story-node {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 2;
+  transition: fill 220ms ease, stroke 220ms ease, transform 220ms ease;
+}
+
+.nx-story-loop g:focus-visible .nx-story-node,
+.nx-story-node.is-selected {
+  fill: color-mix(in srgb, var(--color-accent) 13%, var(--color-surface));
+  stroke: var(--color-accent);
+  stroke-width: 3;
+}
+
+.nx-story-flow,
+.nx-story-feedback {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 3;
+  stroke-dasharray: 9 8;
+  animation: nx-story-flow 1.8s linear infinite;
+}
+
+.nx-story-node-title {
+  fill: var(--color-fg);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.nx-story-node-note,
+.nx-story-feedback-label {
+  fill: var(--color-fg-subtle);
+  font-size: 12px;
+}
+
+.nx-story .caos-plot-card {
+  width: min(100%, 900px);
+  min-height: 300px;
+  margin: auto;
+}
+
+.nx-story-seed-track {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(28px, 1fr));
+  gap: 0.3rem;
+  padding: 0.6rem 0.75rem 0.9rem;
+}
+
+.nx-story-seed-track button {
+  min-height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-story-seed-track button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+  color: var(--color-fg);
+}
+
+.nx-story-gate-plot {
+  width: min(100%, 880px);
+  margin: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  color: var(--color-fg);
+}
+
+.nx-story-gate-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-story-gate-track {
+  position: relative;
+  display: grid;
+  min-height: 130px;
+  place-items: center;
+  margin: 1rem 0;
+  border-block: 2px solid var(--color-border);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 8%, transparent), color-mix(in srgb, var(--color-alarm, #bd4c43) 12%, transparent));
+  text-align: center;
+}
+
+.nx-story-gate-track i {
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  border-left: 3px solid var(--color-alarm, #bd4c43);
+}
+
+.nx-story-gate-track b {
+  position: relative;
+  max-width: 26rem;
+  padding: 0.7rem;
+  background: var(--color-surface);
+}
+
+.nx-story-gate-plot p {
+  color: var(--color-fg-subtle);
+  text-align: center;
+}
+
+.nx-story-decision-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.nx-story-evidence {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem;
+  overflow: auto;
+}
+
+.nx-story-evidence h2,
+.nx-story-evidence p {
+  margin: 0;
+}
+
+.nx-story-evidence p {
+  line-height: 1.5;
+}
+
+.nx-story-linked-values {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.nx-story-linked-values button {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.55rem;
+  background: var(--color-surface);
+  color: var(--color-fg);
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+}
+
+.nx-story-linked-values button[data-linked-selected="true"] {
+  border-color: var(--color-accent);
+  box-shadow: inset 3px 0 var(--color-accent);
+}
+
+.nx-story-linked-values strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.nx-story-scrub {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.nx-story-scrub input {
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+
+.nx-story-evidence small {
+  color: var(--color-fg-subtle);
+  line-height: 1.4;
+}
+
+@keyframes nx-story-flow {
+  to { stroke-dashoffset: -34; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-story-flow,
+  .nx-story-feedback {
+    animation: none;
+  }
+
+  .nx-story-node {
+    transition: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .nx-story-decision-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nx-story-stage {
+    min-height: 460px;
+  }
+
+  .nx-story-drawing {
+    min-height: 350px;
+    padding-inline: 0.35rem;
+  }
+
+  .nx-story-node-title {
+    font-size: 18px;
+  }
+
+  .nx-story-node-note {
+    font-size: 16px;
+  }
+}

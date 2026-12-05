@@ -137,6 +137,17 @@ Reject incomplete matrices, wrong run identities, hash drift, tokenless effects,
 | ADR-0070 | applicable | The operations workbench exposes the shared shell Focus control and browser gates exercise it on task and investigation routes. |
 | ADR-0075 | adopted | The versioned design, feature requirements, validation evidence, and repository gates record implementation status. |
 | ADR-0078 | adopted | The product adopts the template's required design sections and feature-level adversarial validation. |
+| ADR-0082 | adopted with bounded V2 scope | V1 is the inspectable software action loop; V2 expands the action effect lifecycle because this product has no physical component; V3–V6 show the task evidence, seed variation, fitted gate and paired outcome decisions on the guided story routes. |
+
+## Visualization catalog
+| id | question | data contract | kind | interactions | linked views | placement |
+|---|---|---|---|---|---|---|
+| V1 | How does an observed software state become a checked action? | Five named stages from the controller contract and receipt boundary | 2D process schematic | Select a stage; keyboard focus; story step navigation | Selection is shared with the evidence panel and the action lifecycle detail | `/story/system` stage |
+| V2 | What evidence separates intent from an observed effect? | Proposal, admission, execution, and receipt lifecycle; no physical machinery exists in this software-control problem | 2D action lifecycle section, the physical cutaway is inapplicable because no physical component exists and is replaced by the effect boundary | Select each lifecycle boundary and inspect the evidence row | Shared selected boundary with the docked panel; V1 supplies system context | `/story/effect` stage |
+| V3 | Which methods reach the benchmark ceiling? | Corrected core report: 12 methods, 1,200 episodes each, successes retained with the episode denominator | Horizontal outcome comparison on a common episode scale | Select a method; keyboard and linked evidence row; inspect all values | Selected method is mirrored in the evidence panel | `/story/evidence` stage |
+| V4 | Do repeated seeds contribute independent outcome variation? | Benchmark adequacy artifact: variable method/case/variant cells per method out of 120; 71 of 1,440 overall | Seed-variation comparison with explicit repeated-fixture caveat | Scrub the shared ten-seed cursor; select a method | Cursor and method selection are shared with the evidence panel | `/story/variation` stage |
+| V5 | What did the learned allocation rule fit? | Corrected report: 228 fit states, seven positive incremental-utility labels, selected threshold 1.01 | Decision-threshold schematic with the selected cutoff | Scrub seeds; inspect the gate evidence and ablation result | Gate facts stay linked to the evidence panel and follow-up decision | `/story/gate` stage |
+| V6 | Does the proposed controller improve success on core and transfer tasks? | Core: M01 1,200/1,200 and M12 1,160/1,200; transfer: M04 24/24 and M12 21/24; lanes stay separate | Paired outcome comparison on episode counts, with sample sizes and no unsupported uncertainty band | Select a method and move between core and transfer evidence | Both comparisons and the interpretation share the selected method | `/story/decision` stage |
 
 ## Requirements
 Feature convergence lives under [features](features/). Scientific conclusions are in [corrected results](../evaluation/corrected-results.md).

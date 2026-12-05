@@ -18,6 +18,7 @@ import Introduction from './pages/Introduction';
 const OperationsWorkbench = lazy(() => import('./pages/OperationsWorkbench'));
 const Science = lazy(() => import('./pages/Science'));
 const Benchmark = lazy(() => import('./pages/Benchmark'));
+const Story = lazy(() => import('./pages/Story'));
 const Methodology = () => <Science page={methodology} />;
 const Implementation = () => <Science page={implementation} />;
 const Experiments = () => <Science page={experiments} />;
@@ -71,6 +72,7 @@ function RoutedApp() {
             <Route path="/implementation" element={<Implementation />} />
             <Route path="/experiments" element={<Experiments />} />
             <Route path="/benchmark" element={<Benchmark />} />
+            <Route path="/story/:step" element={<Story />} />
             <Route path="*" element={<Landing />} />
           </Routes>
         </Suspense>
