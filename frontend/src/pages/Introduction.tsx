@@ -11,12 +11,17 @@ export default function Introduction() {
   const { lang } = useCopy();
   return (
     <DocPage title={introduction.title} lede={introduction.lede[lang]}>
-      <Callout variant="note" title={lang === 'en' ? 'Walk through the evidence' : 'Recorre la evidencia'}>
+      <Callout
+        variant="note"
+        title={lang === 'en' ? 'Walk through the evidence' : 'Recorre la evidencia'}
+      >
         <p>
           {lang === 'en'
             ? 'Follow the control path, inspect the benchmark limits, and compare the measured outcomes in a six-step guided story.'
             : 'Sigue el recorrido de control, inspecciona los límites del benchmark y compara los resultados medidos en un recorrido guiado de seis etapas.'}{' '}
-          <a href="/story/system">{lang === 'en' ? 'Start the evidence story' : 'Iniciar el recorrido de evidencia'}</a>
+          <a href="/story/system">
+            {lang === 'en' ? 'Start the evidence story' : 'Iniciar el recorrido de evidencia'}
+          </a>
         </p>
       </Callout>
       <Tabs
