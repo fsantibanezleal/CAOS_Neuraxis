@@ -58,3 +58,4 @@ Thumbs.db
 .runtime/
 frontend/qa/
 frontend/public/operations/
+tmp/

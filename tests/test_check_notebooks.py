@@ -132,6 +132,43 @@ def test_a_clean_repository_passes(repo: Path) -> None:
     assert CHECK.form_findings(repo) == []
 
 
+@pytest.mark.parametrize("codepoint", [p for p in range(32) if p not in {9, 10, 13}] + [127])
+@pytest.mark.parametrize("cell_type", ["markdown", "code"])
+@pytest.mark.parametrize("line_array", [False, True])
+def test_decoded_cell_controls_are_refused(repo: Path, codepoint: int, cell_type: str, line_array: bool) -> None:
+    rel = "01-basics/01-note.ipynb"
+    target = repo / "notebooks/en" / rel
+    doc = json.loads(target.read_text(encoding="utf-8"))
+    index = next(i for i, cell in enumerate(doc["cells"]) if cell["cell_type"] == cell_type)
+    source = CHECK.text_of(doc["cells"][index]["source"]) + "\nEscape corruption: " + chr(codepoint)
+    doc["cells"][index]["source"] = [source[:10], source[10:]] if line_array else source
+    write_json(target, doc)
+    assert chr(codepoint).encode("utf-8") not in target.read_bytes()
+    assert found(repo, f"notebooks/en/{rel}", f"cell {index + 1}", f"U+{codepoint:04X}", "source")
+
+
+def test_level_three_metadata_accepts_a_published_classical_method(repo: Path) -> None:
+    sdd = repo / "docs/design/SDD.md"
+    content = sdd.read_text(encoding="utf-8")
+    ladder = "## Method ladder\n\n| id | tier | method | acceptance criterion | gate |\n|---|---|---|---|---|\n| C01 | classical | Fixed controller | Exact task completion | fixed-test |\n\n"
+    sdd.write_text(content.replace("## Oracles", ladder + "## Oracles"), encoding="utf-8")
+    for lang in ("en", "es"):
+        edit(repo, lang, "02-advanced/03-note.ipynb",
+             lambda doc: doc["metadata"]["caos"].update(methods=["C01"]))
+    assert not any("caos.methods" in finding and "C01" in finding for finding in CHECK.form_findings(repo))
+
+
+def test_level_three_metadata_refuses_a_proposed_method(repo: Path) -> None:
+    sdd = repo / "docs/design/SDD.md"
+    content = sdd.read_text(encoding="utf-8")
+    ladder = "## Method ladder\n\n| id | tier | method | acceptance criterion | gate |\n|---|---|---|---|---|\n| P01 | proposed | New controller | Held-out benefit | fixed-test |\n\n"
+    sdd.write_text(content.replace("## Oracles", ladder + "## Oracles"), encoding="utf-8")
+    for lang in ("en", "es"):
+        edit(repo, lang, "02-advanced/03-note.ipynb",
+             lambda doc: doc["metadata"]["caos"].update(methods=["P01"]))
+    assert found(repo, "P01", "not a published method")
+
+
 def test_missing_layout_files_are_found(repo: Path) -> None:
     for rel in ("README.md", "requirements.txt", "en/README.md", "es/README.md"):
         saved = (repo / "notebooks" / rel).read_bytes()

@@ -64,7 +64,7 @@ Every Python requirements file is exactly pinned. Frontend ranges are constraine
 | Product runtime | `typing-extensions` | `4.16.0` | pinned dependency | exact environment contract |
 | Product runtime | `typing-inspection` | `0.4.4` | pinned dependency | exact environment contract |
 | Product runtime | `uvicorn` | `0.53.0` | pinned dependency | exact environment contract |
-| Browser build | `@fasl-work/caos-app-shell` | `0.26.3` | locked frontend dependency | exact package-lock version |
+| Browser build | `@fasl-work/caos-app-shell` | `0.26.4` | locked frontend dependency | exact package-lock version |
 | Browser build | `@playwright/test` | `1.63.0` | locked frontend dependency | exact package-lock version |
 | Browser build | `@types/node` | `22.20.0` | locked frontend dependency | exact package-lock version |
 | Browser build | `@types/react` | `19.2.17` | locked frontend dependency | exact package-lock version |
@@ -173,8 +173,9 @@ acceptance until the live surfaces are reviewed by Felipe.
 
 ### Current base adoption candidate
 
-Issue #120 adopts CAOS Product Template 0.15.014 and shared shell 0.26.003. The template's native LaTeX manuscript and
-whole-tool notebook depth checks are included in `scripts/`. The product manuscripts meet the measured content floors,
-pass the scientific-voice check, and build without unresolved references or overfull boxes. All 38 bilingual notebooks
-execute in fresh kernels. The remaining release evidence is the deployed-source receipt and live review; manuscript
-publication has its own independent-reader gate. This section describes a release candidate until those records land.
+Issue #124 updates the product to CAOS Product Template 0.15.017 and shared shell 0.26.4. The candidate must carry the
+template's current manuscript, notebook and decoded-content guards, including bilingual evidence for any unquantified
+executive cause. The existing executive brief uses measured numeric weights, so adoption must preserve those values and
+their existing validation. The live benchmark gate currently fails document traversal and section-content checks; this
+candidate remains unvalidated until the affected routes pass the complete installed-shell gate and the exact deployed
+source is independently verified. Manuscript publication retains its separate independent-reader gate.
