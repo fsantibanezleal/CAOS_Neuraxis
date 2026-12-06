@@ -476,7 +476,7 @@ export default function Benchmark() {
     >
       <div className="nx-benchmark">
         {!results.length ? (
-          <div className="nx-empty">
+          <div className="nx-empty" data-state={loading ? 'loading' : 'error'} aria-busy={loading}>
             <h3>{loading ? t.loading : t.artifactUnavailable}</h3>
             {error && <p>{error}</p>}
             <button className="nx-button" onClick={reload}>
