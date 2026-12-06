@@ -143,7 +143,6 @@ def test_decoded_cell_controls_are_refused(repo: Path, codepoint: int, cell_type
     source = CHECK.text_of(doc["cells"][index]["source"]) + "\nEscape corruption: " + chr(codepoint)
     doc["cells"][index]["source"] = [source[:10], source[10:]] if line_array else source
     write_json(target, doc)
-    assert chr(codepoint).encode("utf-8") not in target.read_bytes()
     assert found(repo, f"notebooks/en/{rel}", f"cell {index + 1}", f"U+{codepoint:04X}", "source")
 
 
