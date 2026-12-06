@@ -106,7 +106,7 @@ export default function SemanticTransfer() {
   }, [reference]);
   if (!report || !index)
     return (
-      <p role="status">
+      <p role={error ? 'alert' : 'status'} data-state={error ? 'error' : 'loading'}>
         {error ||
           (en
             ? 'Loading separate executed study...'
@@ -295,7 +295,9 @@ export default function SemanticTransfer() {
         </div>
         {error && <p role="alert">{error}</p>}
         {!episode ? (
-          <p role="status">{en ? 'Loading verified trace...' : 'Cargando traza verificada...'}</p>
+          <p role="status" data-state="loading">
+            {en ? 'Loading verified trace...' : 'Cargando traza verificada...'}
+          </p>
         ) : (
           <>
             <p>

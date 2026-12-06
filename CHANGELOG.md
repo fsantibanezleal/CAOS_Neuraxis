@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.02.025] - 2026-12-06
+
+- Make asynchronous benchmark evidence declare its loading state so the shell gate waits for measured content, and expose verified-evidence failures explicitly. Research data, denominators, methods and conclusions are unchanged.
+
 ## [0.02.024] - 2026-12-05
 
 - Adopt CAOS App Shell 0.26.4 and CAOS Product Template 0.15.017. Add the directly linked, six-step bilingual evidence story with shared scene and panel selection, evidence cursor and responsive full-frame presentation.
