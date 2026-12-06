@@ -64,7 +64,7 @@ Every Python requirements file is exactly pinned. Frontend ranges are constraine
 | Product runtime | `typing-extensions` | `4.16.0` | pinned dependency | exact environment contract |
 | Product runtime | `typing-inspection` | `0.4.4` | pinned dependency | exact environment contract |
 | Product runtime | `uvicorn` | `0.53.0` | pinned dependency | exact environment contract |
-| Browser build | `@fasl-work/caos-app-shell` | `0.26.3` | locked frontend dependency | exact package-lock version |
+| Browser build | `@fasl-work/caos-app-shell` | `0.26.4` | locked frontend dependency | exact package-lock version |
 | Browser build | `@playwright/test` | `1.63.0` | locked frontend dependency | exact package-lock version |
 | Browser build | `@types/node` | `22.20.0` | locked frontend dependency | exact package-lock version |
 | Browser build | `@types/react` | `19.2.17` | locked frontend dependency | exact package-lock version |
@@ -137,6 +137,17 @@ Reject incomplete matrices, wrong run identities, hash drift, tokenless effects,
 | ADR-0070 | applicable | The operations workbench exposes the shared shell Focus control and browser gates exercise it on task and investigation routes. |
 | ADR-0075 | adopted | The versioned design, feature requirements, validation evidence, and repository gates record implementation status. |
 | ADR-0078 | adopted | The product adopts the template's required design sections and feature-level adversarial validation. |
+| ADR-0082 | adopted with bounded V2 scope | V1 is the inspectable software action loop; V2 expands the action effect lifecycle because this product has no physical component; V3–V6 show the task evidence, seed variation, fitted gate and paired outcome decisions on the guided story routes. |
+
+## Visualization catalog
+| id | question | data contract | kind | interactions | linked views | placement |
+|---|---|---|---|---|---|---|
+| V1 | How does an observed software state become a checked action? | Five named stages from the controller contract and receipt boundary | 2D process schematic | Select a stage; keyboard focus; story step navigation | Selection is shared with the evidence panel and the action lifecycle detail | `/story/system` stage |
+| V2 | What evidence separates intent from an observed effect? | Proposal, admission, execution, and receipt lifecycle; no physical machinery exists in this software-control problem | 2D action lifecycle section, the physical cutaway is inapplicable because no physical component exists and is replaced by the effect boundary | Select each lifecycle boundary and inspect the evidence row | Shared selected boundary with the docked panel; V1 supplies system context | `/story/effect` stage |
+| V3 | Which methods reach the benchmark ceiling? | Corrected core report: 12 methods, 1,200 episodes each, successes retained with the episode denominator | Horizontal outcome comparison on a common episode scale | Select a method; keyboard and linked evidence row; inspect all values | Selected method is mirrored in the evidence panel | `/story/evidence` stage |
+| V4 | How much observed outcome variation exists across repeated seeds? | Corrected per-seed success rates for M01 and M12 plus benchmark-adequacy variable cells; ten seed-group points, no inferential interval from repeated fixtures | Per-seed dot plot with observed dispersion and explicit non-independent sample caveat | Select a method and scrub the shared ten-seed cursor to highlight each observed point | Seed cursor and method selection are shared with the evidence panel | `/story/variation` stage |
+| V5 | What did the learned allocation rule fit? | Corrected report: 228 fit states, seven positive incremental-utility labels, selected threshold 1.01 | Decision-threshold schematic with the selected cutoff | Scrub seeds; inspect the gate evidence and ablation result | Gate facts stay linked to the evidence panel and follow-up decision | `/story/gate` stage |
+| V6 | Does the proposed controller improve success on core and transfer tasks? | Core: M01 1,200/1,200 and M12 1,160/1,200; transfer: M04 24/24 and M12 21/24; lanes stay separate | Paired outcome comparison on episode counts, with sample sizes and no unsupported uncertainty band | Select a method and move between core and transfer evidence | Both comparisons and the interpretation share the selected method | `/story/decision` stage |
 
 ## Requirements
 Feature convergence lives under [features](features/). Scientific conclusions are in [corrected results](../evaluation/corrected-results.md).
@@ -173,8 +184,9 @@ acceptance until the live surfaces are reviewed by Felipe.
 
 ### Current base adoption candidate
 
-Issue #120 adopts CAOS Product Template 0.15.014 and shared shell 0.26.003. The template's native LaTeX manuscript and
-whole-tool notebook depth checks are included in `scripts/`. The product manuscripts meet the measured content floors,
-pass the scientific-voice check, and build without unresolved references or overfull boxes. All 38 bilingual notebooks
-execute in fresh kernels. The remaining release evidence is the deployed-source receipt and live review; manuscript
-publication has its own independent-reader gate. This section describes a release candidate until those records land.
+Issue #124 updates the product to CAOS Product Template 0.15.017 and shared shell 0.26.4. The candidate must carry the
+template's current manuscript, notebook and decoded-content guards, including bilingual evidence for any unquantified
+executive cause. The existing executive brief uses measured numeric weights, so adoption must preserve those values and
+their existing validation. The live benchmark gate currently fails document traversal and section-content checks; this
+candidate remains unvalidated until the affected routes pass the complete installed-shell gate and the exact deployed
+source is independently verified. Manuscript publication retains its separate independent-reader gate.
