@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.02.024] - 2026-12-05
+
+- Adopt CAOS App Shell 0.26.4 and CAOS Product Template 0.15.017. Add the directly linked, six-step bilingual evidence story with shared scene and panel selection, evidence cursor and responsive full-frame presentation.
+- Correct story control reachability and viewport coverage against the full shell gate. Preserve the audited research methods, data, denominators, results and conclusions.
+
 ## [0.02.023] - 2026-11-22
 
 - Release candidate: adopt CAOS App Shell 0.26.003 and CAOS Product Template 0.15.014; align the SDD and exact dependency lock with those releases.
