@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-06",
+  "version": "0.02.026",
+  "pull_request": 133,
+  "task_pull_request": 132,
+  "deployed_app_commit": "fe1b9263d9674cb77f1b3ee69e3b9e98aac5702a",
+  "static_release": "fe1b9263d967-e4f3ad3f08fe",
+  "static_archive_sha256": "e4f3ad3f08fedc2538dee726265536c052bdf7b61121b31cfdcbf8bca335fe72",
+  "static_manifest_files": 16072,
+  "hosted_checks": {
+    "task_ci": 47644902538,
+    "develop_ci": 47645775249,
+    "develop_static_release_build": 47645796455,
+    "main_ci": 47646107406,
+    "static_release_build": 47646107407,
+    "conclusion": "success"
+  },
+  "local_gates": {
+    "readiness_and_version_coherence": "passed; 0.02.026",
+    "frontend_tests": "39 passed",
+    "frontend_format": "passed",
+    "typescript_and_production_build": "passed",
+    "local_shell_gate": "489 measured states; zero failures; EN/ES, light/dark, focus and wide-font checks"
+  },
+  "live_evidence": {
+    "manifest_commit": "fe1b9263d9674cb77f1b3ee69e3b9e98aac5702a",
+    "manifest_version": "0.02.026",
+    "manifest_files": 16072,
+    "routes_http_200": [
+      "/",
+      "/app",
+      "/introduction",
+      "/methodology",
+      "/implementation",
+      "/experiments",
+      "/benchmark",
+      "/story/system",
+      "/story/effect",
+      "/story/evidence",
+      "/story/variation",
+      "/story/gate",
+      "/story/decision"
+    ],
+    "public_api_config_status": 404,
+    "dns_addresses": [
+      "89.167.4.175"
+    ],
+    "https_tls_verified": true,
+    "production_shell_gate": "1789 measured states; zero failures; zero waivers",
+    "verification_method": "strict HTTPS and full shared production shell gate"
+  },
+  "scientific_scope": {
+    "methods_changed": false,
+    "data_changed": false,
+    "results_changed": false,
+    "technical_report_version": "0.02.021",
+    "technical_report_doi": "10.5281/zenodo.23875344",
+    "technical_report_concept_doi": "10.5281/zenodo.23765413",
+    "m12_manuscript_version": "0.02",
+    "m12_manuscript_doi": "10.5281/zenodo.23821087",
+    "core_result": "M12 solved 1160/1200; M01 solved 1200/1200; unchanged"
+  },
+  "release_note": "The 0.02.025 live gate exposed a missing loading state while the initial benchmark evidence index loaded. 0.02.026 declares the loading and busy state on that empty panel; the full production shell gate then passed. This is a UI readiness correction, not a research change."
+}
