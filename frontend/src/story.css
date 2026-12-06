@@ -1,5 +1,5 @@
 .nx-story {
-  min-height: 110dvh;
+  min-height: 0;
 }
 
 .nx-story-stage {
@@ -78,28 +78,6 @@
   width: min(100%, 900px);
   min-height: 300px;
   margin: auto;
-}
-
-.nx-story-seed-track {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(28px, 1fr));
-  gap: 0.3rem;
-  padding: 0.6rem 0.75rem 0.9rem;
-}
-
-.nx-story-seed-track button {
-  min-height: 34px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-fg-subtle);
-  font-variant-numeric: tabular-nums;
-}
-
-.nx-story-seed-track button[aria-pressed='true'] {
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
-  color: var(--color-fg);
 }
 
 .nx-story-seed-plot {

@@ -421,8 +421,6 @@ function MetricBars({
   const lang = useShellLang();
   const select = useLinkedView((state) => state.select);
   const selected = useLinkedView((state) => state.selectedId);
-  const cursor = useLinkedView((state) => state.cursor);
-  const scrub = useLinkedView((state) => state.scrub);
   const linkedRows = rows.map((row) => {
     const id = `${selectionPrefix}${row.id}`;
     return { ...row, id, highlight: selected === id };
@@ -456,21 +454,6 @@ function MetricBars({
             onClick={() => select(row.id, 'scene')}
           >
             {row.id.replace(selectionPrefix, '')}
-          </button>
-        ))}
-      </div>
-      <div className="nx-story-seed-track" role="group" aria-label={pick(title, 'en')}>
-        {Array.from({ length: 10 }, (_, seed) => (
-          <button
-            type="button"
-            key={seed}
-            aria-pressed={(cursor ?? 0) === seed}
-            data-seed={seed}
-            data-linked-cursor-marker={cursor === seed ? '' : undefined}
-            data-linked-cursor-position={cursor === seed ? cursor : undefined}
-            onClick={() => scrub(seed)}
-          >
-            {seed + 1}
           </button>
         ))}
       </div>

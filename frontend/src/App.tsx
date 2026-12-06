@@ -26,6 +26,7 @@ const config: ShellConfig = {
   license: { en: 'Apache-2.0 · open source', es: 'Licencia Apache · código abierto' },
   visibility: 'public',
   contain: true,
+  immersiveRoutes: ['/story'],
   product: { name: 'Neuraxis', mark: <Network size={18} aria-hidden="true" /> },
   version: __APP_VERSION__,
   routes: STANDARD_ROUTES,
