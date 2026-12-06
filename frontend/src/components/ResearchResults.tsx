@@ -54,7 +54,7 @@ export function ResearchResults() {
   }, []);
   if (!report)
     return (
-      <p role="status">
+      <p role={error ? 'alert' : 'status'} data-state={error ? 'error' : 'loading'}>
         {error || (en ? 'Loading measured findings...' : 'Cargando resultados medidos...')}
       </p>
     );
