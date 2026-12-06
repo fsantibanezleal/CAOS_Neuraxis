@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.02.026] - 2026-12-06
+
+- Declare the initial benchmark artifact load as a busy loading state so the shell gate waits for the verified index before measuring content. This closes the live mobile race found after 0.02.025; research data and results are unchanged.
+
 ## [0.02.025] - 2026-12-06
 
 - Make asynchronous benchmark evidence declare its loading state so the shell gate waits for measured content, and expose verified-evidence failures explicitly. Research data, denominators, methods and conclusions are unchanged.
