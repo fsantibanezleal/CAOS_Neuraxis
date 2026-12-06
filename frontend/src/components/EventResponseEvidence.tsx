@@ -64,17 +64,24 @@ export function EventResponseEvidence({ methodId }: { methodId: string }) {
   }, []);
 
   const score = report?.methods[methodId];
-  if (error || !score) {
+  if (error || (report !== null && !score)) {
     return (
       <Panel title={lang === 'en' ? 'Event response audit' : 'Auditoría de respuesta a eventos'}>
-        <p role={error ? 'alert' : 'status'}>
-          {error
-            ? lang === 'en'
-              ? 'Hash-verified event evidence is unavailable. Reload to retry.'
-              : 'La evidencia de eventos verificada por hash no está disponible. Recarga para reintentar.'
-            : lang === 'en'
-              ? 'Loading event-response evidence…'
-              : 'Cargando evidencia de respuesta a eventos…'}
+        <p role="alert" data-state="error">
+          {lang === 'en'
+            ? 'Hash-verified event evidence is unavailable for this method. Reload to retry.'
+            : 'La evidencia de eventos verificada por hash no está disponible para este método. Recarga para reintentar.'}
+        </p>
+      </Panel>
+    );
+  }
+  if (!report || !score) {
+    return (
+      <Panel title={lang === 'en' ? 'Event response audit' : 'Auditoría de respuesta a eventos'}>
+        <p role="status" data-state="loading">
+          {lang === 'en'
+            ? 'Loading event-response evidence…'
+            : 'Cargando evidencia de respuesta a eventos…'}
         </p>
       </Panel>
     );

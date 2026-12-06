@@ -50,7 +50,11 @@ export default function BenchmarkAdequacy() {
     return () => abort.abort();
   }, []);
   if (!report)
-    return <p role="status">{error || (en ? 'Loading audit...' : 'Cargando auditoría...')}</p>;
+    return (
+      <p role={error ? 'alert' : 'status'} data-state={error ? 'error' : 'loading'}>
+        {error || (en ? 'Loading audit...' : 'Cargando auditoría...')}
+      </p>
+    );
   return (
     <div className="nx-research-results">
       <Callout
