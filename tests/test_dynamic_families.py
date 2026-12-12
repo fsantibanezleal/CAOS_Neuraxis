@@ -1,0 +1,99 @@
+from dataclasses import replace
+
+import pytest
+
+from pipeline.dynamic_families import (
+    DEPENDENCY_RELATIONS,
+    EVENT_TIMINGS,
+    OUTCOME_TYPES,
+    _blueprints,
+    _build_scenario_values,
+    _verify_scenario,
+    family_registry,
+    factorial_scenarios,
+    generate_scenario,
+    validate_registry,
+)
+
+
+def test_adversarial_registry_has_disjoint_families_and_schemas_for_all_splits():
+    registry = family_registry()
+    assert len(registry) == 32
+    assert len({row.family_id for row in registry}) == 32
+    assert len({row.tool_schema_lineage for row in registry}) == 32
+    for split in {row.split for row in registry}:
+        rows = [row for row in registry if row.split == split]
+        assert len(rows) == 8
+        assert {row.blueprint.domain for row in rows} == {blueprint.domain for blueprint in _blueprints()}
+        assert len({row.blueprint.contract_id for row in rows}) == 8
+        assert len({row.blueprint.verifier_id for row in rows}) == 8
+
+
+def test_adversarial_registry_rejects_duplicate_lineage_and_missing_counterfactual():
+    registry = list(family_registry())
+    registry[-1] = replace(registry[-1], tool_schema_lineage=registry[0].tool_schema_lineage)
+    with pytest.raises(ValueError, match="disjoint"):
+        validate_registry(registry)
+
+    registry = list(family_registry())
+    bad_blueprint = replace(registry[-1].blueprint, unsafe_counterfactual="")
+    registry[-1] = replace(registry[-1], blueprint=bad_blueprint)
+    with pytest.raises(ValueError, match="counterfactual"):
+        validate_registry(registry)
+
+
+@pytest.mark.parametrize("registration_index", range(8))
+def test_adversarial_every_pilot_family_has_a_nontrivial_54_cell_scenario_block(registration_index):
+    registration = [row for row in family_registry() if row.split == "pilot"][registration_index]
+    rows = factorial_scenarios(registration, seed_start=1000)
+    assert len(rows) == 54
+    assert len({(row.event_timing, row.outcome_type, row.dependency_relation) for row in rows}) == 54
+    assert {row.event_timing for row in rows} == set(EVENT_TIMINGS)
+    assert {row.outcome_type for row in rows} == set(OUTCOME_TYPES)
+    assert {row.dependency_relation for row in rows} == set(DEPENDENCY_RELATIONS)
+    for row in rows:
+        resource_ids = set(row.public_state["resource_revisions"])
+        assert row.event["resource_id"] in resource_ids
+        assert row.event["resource_scope"] == row.dependency_relation
+        assert len(row.public_actions) >= 2
+        assert row.oracle
+        assert "oracle" not in row.public_state
+        assert "expected" not in row.public_state
+        assert len(row.scenario_sha256) == 64
+
+
+def test_adversarial_scenario_generation_is_replayable_and_seed_sensitive():
+    registration = next(row for row in family_registry() if row.split == "pilot")
+    factors = dict(event_timing="during_execution", outcome_type="unknown", dependency_relation="one_branch")
+    first = generate_scenario(registration, seed=88, **factors)
+    replay = generate_scenario(registration, seed=88, **factors)
+    changed = generate_scenario(registration, seed=89, **factors)
+    assert first == replay
+    assert first.scenario_sha256 != changed.scenario_sha256
+    assert first.public_state != changed.public_state
+
+
+def test_adversarial_confirmatory_scenario_generation_fails_closed():
+    registration = next(row for row in family_registry() if row.split == "confirmatory_test")
+    with pytest.raises(ValueError, match="confirmatory scenario generation is locked"):
+        generate_scenario(registration, seed=1, event_timing="before_dispatch", outcome_type="success", dependency_relation="current_plan")
+    with pytest.raises(ValueError, match="excluded pilot split"):
+        factorial_scenarios(registration)
+
+
+@pytest.mark.parametrize("blueprint", _blueprints())
+def test_each_domain_contract_rejects_invalid_factor_and_two_choice_failure(blueprint):
+    import random
+
+    rng = random.Random(1)
+
+    def opaque(label: str) -> str:
+        return "r-" + label
+
+    public, oracle, actions, _goal = _build_scenario_values(blueprint, rng, opaque)
+    factors = {"event_timing": "before_dispatch", "outcome_type": "success", "dependency_relation": "current_plan"}
+    _verify_scenario(blueprint, public, oracle, actions, factors)
+    with pytest.raises(ValueError, match="intervention"):
+        _verify_scenario(blueprint, public, oracle, actions, {**factors, "outcome_type": "invented"})
+    with pytest.raises(ValueError, match="two distinct"):
+        _verify_scenario(blueprint, public, oracle, actions[:1], factors)
