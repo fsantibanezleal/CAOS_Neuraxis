@@ -126,10 +126,41 @@ LANGUAGE = {
 CASE_METHODS = {
     "01-fast-event-control": ("M01", "M02"),
     "02-learned-action-policies": ("M03", "M04"),
-    "03-sequential-control": ("M05", "M06"),
+    "03-sequential-control": ("M05", "M07"),
     "04-deliberation-allocation": ("M11", "M12"),
     "05-evaluation-and-transfer": ("M01", "M04"),
     "06-ablation-and-export-parity": ("M03", "M04"),
+}
+
+# Level-3 frozen evidence is a broader comparison than the two fresh policy
+# demonstrations. Keep this mapping explicit so metadata, trace loading, and
+# reader-facing claims cannot silently drift apart.
+LEVEL3_EVIDENCE_METHODS = {
+    "01-fast-event-control": ("M01", "M02", "M04"),
+    "02-learned-action-policies": ("M03", "M04"),
+    "03-sequential-control": ("M05", "M06", "M07", "M08"),
+    "04-deliberation-allocation": ("M09", "M10", "M11"),
+    "05-evaluation-and-transfer": ("M01", "M04", "M09"),
+    "06-ablation-and-export-parity": ("M03", "M04", "M11"),
+}
+
+LEVEL3_CROSSWALK_NOTES = {
+    "en": {
+        "01-fast-event-control": "The plotted frozen evidence includes M01, M02 and M04; the fresh matched policy run executes M01 and M02 on C01. These are distinct evidence layers.",
+        "02-learned-action-policies": "The frozen C05 records and fresh matched run both cover M03 and M04. The run is one worked seed; variant-wide evidence supplies the broader denominator.",
+        "03-sequential-control": "The frozen C07 comparison includes M05 through M08. The fresh matched cancellation run executes M05 and M07; it does not rerun M06 or M08.",
+        "04-deliberation-allocation": "The published-method evidence uses frozen M09, M10 and M11 records. The fresh M11/M12 run is a separate proposed controller demonstration; M12 is not counted as a published method, and this matched case cannot establish an advantage.",
+        "05-evaluation-and-transfer": "The core worked comparison uses M01 and M04; M09 is included in the frozen evidence and transfer analysis. The fresh C01 run is only one matched seed, not the core or transfer denominator.",
+        "06-ablation-and-export-parity": "The frozen C07 evidence includes M03, M04 and M11. The fresh matched policy run executes M03 and M04; native export parity is a separate numerical test.",
+    },
+    "es": {
+        "01-fast-event-control": "La evidencia congelada graficada incluye M01, M02 y M04; la ejecución nueva emparejada ejecuta M01 y M02 en C01. Son capas de evidencia distintas.",
+        "02-learned-action-policies": "Los registros congelados de C05 y la ejecución nueva emparejada cubren M03 y M04. La ejecución usa una semilla demostrativa; la evidencia por variante aporta el denominador más amplio.",
+        "03-sequential-control": "La comparación congelada de C07 incluye M05 a M08. La ejecución nueva de cancelación emparejada ejecuta M05 y M07; no vuelve a ejecutar M06 ni M08.",
+        "04-deliberation-allocation": "La evidencia de métodos publicados usa registros congelados de M09, M10 y M11. La ejecución nueva M11/M12 es una demostración separada del controlador propuesto; M12 no cuenta como método publicado y este caso emparejado no demuestra una ventaja.",
+        "05-evaluation-and-transfer": "La comparación central demostrativa usa M01 y M04; M09 se incluye en la evidencia congelada y en el análisis de transferencia. La ejecución nueva C01 es una sola semilla emparejada, no el denominador central ni el de transferencia.",
+        "06-ablation-and-export-parity": "La evidencia congelada de C07 incluye M03, M04 y M11. La ejecución nueva emparejada ejecuta M03 y M04; la paridad de exportación nativa es una prueba numérica separada.",
+    },
 }
 
 CASE_FOR_TOPIC = {
@@ -430,9 +461,7 @@ def method_ids(topic: str, level: int) -> tuple[str, str]:
 
 def compact_notebook_loader(topic: str, level: int, lang: str) -> str:
     """Load only the lesson's verified evidence in one auditable notebook cell."""
-    methods = list(CASE_METHODS[topic]) if level == 3 else list(CASE_METHODS[topic][:2])
-    if level == 3 and "M04" not in methods:
-        methods.append("M04")
+    methods = list(LEVEL3_EVIDENCE_METHODS[topic]) if level == 3 else list(CASE_METHODS[topic][:2])
     sample_case = CASE_FOR_TOPIC[topic]
     text = (
         "# Load manifest-verified evidence and keep failures in every denominator.\n"
@@ -467,6 +496,66 @@ def compact_notebook_loader(topic: str, level: int, lang: str) -> str:
         text = text.replace("Core family counts:", "Conteos de familias centrales:")
         text = text.replace("verified successes:", "éxitos verificados:")
     return text
+
+
+def synchronize_level3_method_crosswalk(root: Path) -> int:
+    """Make declared methods and hash-verified level-3 evidence agree in both trees."""
+    changed = 0
+    for lang in ("en", "es"):
+        for path in sorted((root / "notebooks" / lang).glob("*/*.ipynb")):
+            notebook = json.loads(path.read_text(encoding="utf-8"))
+            caos = notebook.get("metadata", {}).get("caos", {})
+            if caos.get("level") != 3:
+                continue
+            topic = caos.get("topic")
+            methods = list(LEVEL3_EVIDENCE_METHODS[topic])
+            if caos.get("methods") != methods:
+                caos["methods"] = methods
+                changed += 1
+            for cell in notebook.get("cells", []):
+                if cell.get("cell_type") != "code":
+                    continue
+                source = source_of(cell)
+                updated = source
+                if "selected_methods = trace_methods =" in updated:
+                    updated = re.sub(
+                        r"(?m)^selected_methods\s*=\s*trace_methods\s*=\s*\[[^\\n]*\]",
+                        f"selected_methods = trace_methods = {methods!r}",
+                        updated,
+                        count=1,
+                    )
+                first, second = CASE_METHODS[topic]
+                updated = re.sub(r"(?m)^primary_id\s*=\s*['\"][^'\"]+['\"]", f"primary_id = {first!r}", updated)
+                updated = re.sub(r"(?m)^secondary_id\s*=\s*['\"][^'\"]+['\"]", f"secondary_id = {second!r}", updated)
+                if updated != source:
+                    cell["source"] = updated.splitlines(keepends=True)
+                    changed += 1
+            heading = "## Comparison" if lang == "en" else "## Comparación"
+            for cell in notebook.get("cells", []):
+                if cell.get("cell_type") != "markdown" or not source_of(cell).startswith(heading):
+                    continue
+                old_intro = (
+                    "M11 and M12 are compared on the same C13 planner-allocation case. Read completion with planner use and controller latency to assess the measured allocation tradeoff."
+                    if lang == "en" else
+                    "M11 y M12 se comparan en el mismo caso C13 de asignación al planificador. Lee la finalización junto con el uso del planificador y la latencia para evaluar el intercambio medido."
+                )
+                new_intro = (
+                    "Read the hash-verified M09, M10 and M11 C13 records as published-method evidence. The fresh matched M11/M12 run is a separate proposed controller demonstration; M12 is not a published method, and this one condition cannot establish an advantage."
+                    if lang == "en" else
+                    "Lee los registros C13 verificados por hash de M09, M10 y M11 como evidencia de métodos publicados. La ejecución nueva M11/M12 es una demostración separada del controlador propuesto; M12 no es un método publicado y esta condición no demuestra una ventaja."
+                )
+                source = source_of(cell)
+                if old_intro in source:
+                    source = source.replace(old_intro, new_intro, 1)
+                    changed += 1
+                note = LEVEL3_CROSSWALK_NOTES[lang][topic]
+                if note not in source:
+                    source = source.rstrip() + "\n\n" + note + "\n"
+                    changed += 1
+                cell["source"] = source.splitlines(keepends=True)
+                break
+            write_notebook(path, notebook)
+    return changed
 
 
 def scope_prose(text: str, topic: str, level: int, lang: str) -> str:
@@ -975,9 +1064,9 @@ def replace_data_cell(nb: dict, topic: str, lang: str) -> None:
     if selected is None or case is None or seed is None:
         return
     level = nb.get("metadata", {}).get("caos", {}).get("level")
+    if level == 3:
+        selected = list(LEVEL3_EVIDENCE_METHODS[topic])
     trace_methods = list(selected)
-    if level == 3 and "M04" not in trace_methods:
-        trace_methods.append("M04")
     cell_index = next(
         i for i, item in enumerate(nb["cells"])
         if item["cell_type"] == "code" and "index_path = ROOT /" in source_of(item)
@@ -1455,7 +1544,7 @@ def stabilize_plot_timing(nb: dict, topic: str, level: int, lang: str) -> bool:
 
 
 def rebuild(root: Path) -> int:
-    count = 0
+    count = synchronize_level3_method_crosswalk(root)
     for lang in ("en", "es"):
         for path in sorted((root / "notebooks" / lang).glob("*/*.ipynb")):
             nb = json.loads(path.read_text(encoding="utf-8"))
@@ -2504,6 +2593,23 @@ def enrich_figure_explanations(root: Path) -> int:
             topic, level = meta.get("topic"), meta.get("level", 1)
             if topic not in focus[lang]:
                 continue
+            generated_prefixes = (
+                ("Chart ", "For chart ") if lang == "en"
+                else ("El gráfico ", "Para el gráfico ")
+            )
+            # Earlier lesson builds could place a generated interpretation in
+            # more than one adjacent markdown cell. Clean the whole notebook
+            # before walking plot cells so old captions cannot survive beside
+            # a newly generated one.
+            for markdown in nb["cells"]:
+                if markdown.get("cell_type") != "markdown":
+                    continue
+                paragraphs = re.split(r"\n\s*\n", source_of(markdown).strip())
+                kept = [
+                    paragraph for paragraph in paragraphs
+                    if not paragraph.lstrip().startswith(generated_prefixes)
+                ]
+                markdown["source"] = "\n\n".join(kept).strip().splitlines(keepends=True)
             chart_number = 0
             i = 0
             while i < len(nb["cells"]):
@@ -2537,10 +2643,6 @@ def enrich_figure_explanations(root: Path) -> int:
                     # one, so repeated lesson rebuilds are byte-stable and do not
                     # duplicate captions. Older releases also emitted a generic
                     # second sentence; discard that paragraph when it stands alone.
-                    generated_prefixes = (
-                        ("Chart ", "For chart ") if lang == "en"
-                        else ("El gráfico ", "Para el gráfico ")
-                    )
                     following = "\n\n".join(
                         paragraph for paragraph in re.split(r"\n\s*\n", following)
                         if not paragraph.lstrip().startswith(generated_prefixes)
@@ -2783,14 +2885,17 @@ def repair_bilingual_cell_parity(root: Path) -> int:
     comparator_code = next((c for c in en["cells"] if c["cell_type"] == "code"
                             and source_of(c).startswith("# Execute the measured XGBoost policy on the identical case specification.")), None)
     if comparator_code:
-        existing = next((i for i, c in enumerate(es["cells"]) if c["cell_type"] == "code"
-                         and "state_art_policy = make_policy(\"M04\"" in source_of(c)), None)
-        if existing is not None:
-            es["cells"].pop(existing)
-        es_run = next((i for i, c in enumerate(es["cells"]) if c["cell_type"] == "code"
-                       and "secondary_result = run_episode" in source_of(c)), None)
-        if es_run is None:
-            raise ValueError("Spanish learned-policy comparison is missing the matched M04 execution anchor")
+        for existing in reversed(range(len(es["cells"]))):
+            cell = es["cells"][existing]
+            if cell["cell_type"] == "code" and 'state_art_policy = make_policy("M04"' in source_of(cell):
+                es["cells"].pop(existing)
+            elif (cell["cell_type"] == "markdown"
+                  and source_of(cell).startswith("### Ejecutar M04 bajo las mismas condiciones")):
+                es["cells"].pop(existing)
+        es_aggregate = next((i for i, c in enumerate(es["cells"]) if c["cell_type"] == "code"
+                             and "fresh_runs = {primary_id: primary_result" in source_of(c)), None)
+        if es_aggregate is None:
+            raise ValueError("Spanish learned-policy comparison is missing the matched aggregation anchor")
         title = markdown_cell(
             "### Ejecutar M04 bajo las mismas condiciones\n\nEsta llamada ejecuta la política M04 en C05 con la misma semilla nominal que las políticas comparadas. Se registra el resultado verificado por el oráculo y el tiempo observado, de modo que la comparación incluya una ejecución del producto y no solo valores publicados por terceros."
         )
@@ -2801,7 +2906,9 @@ def repair_bilingual_cell_parity(root: Path) -> int:
         ).splitlines(keepends=True)
         cloned["outputs"] = []
         cloned["execution_count"] = None
-        es["cells"][es_run + 1:es_run + 1] = [title, cloned]
+        # Keep the M04 comparator after the paired fast-policy aggregate, matching
+        # the English lesson's executable order and preserving bilingual cell gaps.
+        es["cells"][es_aggregate + 1:es_aggregate + 1] = [title, cloned]
         write_notebook(es_path, es)
         changes += 1
 
@@ -2867,7 +2974,7 @@ def repair_bilingual_cell_parity(root: Path) -> int:
                 "01-fast-event-control": "M01 and M02 share the file-effect guard and terminal-path checks. Compare stale-revision rejection and the final bytes before interpreting their matched C01 timing.",
                 "02-learned-action-policies": "M03 and M04 use the same C05 retry contract. Compare ranked actions with the observed HTTP response and the independently checked retry postcondition.",
                 "03-sequential-control": "M05 and M07 face the same C07 cancellation schedule. Separate request admission, acknowledgement, process exit and the terminal task condition in each trace.",
-                "04-deliberation-allocation": "M11 and M12 are compared on the same C13 planner-allocation case. Read completion with planner use and controller latency to assess the measured allocation tradeoff.",
+                "04-deliberation-allocation": "Read the hash-verified M09, M10 and M11 C13 records as published-method evidence. The fresh matched M11/M12 run is a separate proposed-controller demonstration; M12 is not a published method, and this one condition cannot establish an advantage.",
                 "05-evaluation-and-transfer": "M01 and M04 run on the same C01 trace. Keep this worked case apart from the held-out composition results and the complete core denominators.",
                 "06-ablation-and-export-parity": "M03 and M04 provide the matched C07 policy comparison. Interpret task completion separately from native-versus-reference score error.",
             },
@@ -2875,7 +2982,7 @@ def repair_bilingual_cell_parity(root: Path) -> int:
                 "01-fast-event-control": "M01 y M02 comparten las guardas del efecto de archivo y las comprobaciones del estado terminal. Compara el rechazo de revisiones obsoletas y los bytes finales antes de interpretar los tiempos emparejados de C01.",
                 "02-learned-action-policies": "M03 y M04 usan el mismo contrato de reintento C05. Compara las acciones ordenadas con la respuesta HTTP observada y la poscondición de reintento verificada independientemente.",
                 "03-sequential-control": "M05 y M07 afrontan la misma secuencia de cancelación C07. Separa la admisión de la solicitud, el acuse, la salida del proceso y la condición terminal de la tarea en cada traza.",
-                "04-deliberation-allocation": "M11 y M12 se comparan en el mismo caso C13 de asignación al planificador. Lee la finalización junto con el uso del planificador y la latencia para evaluar el intercambio medido.",
+                "04-deliberation-allocation": "Lee los registros C13 verificados por hash de M09, M10 y M11 como evidencia de métodos publicados. La ejecución nueva M11/M12 es una demostración separada del controlador propuesto; M12 no es un método publicado y esta condición no demuestra una ventaja.",
                 "05-evaluation-and-transfer": "M01 y M04 se ejecutan sobre la misma traza C01. Mantén este caso trabajado separado de los resultados de composiciones retenidas y de los denominadores centrales completos.",
                 "06-ablation-and-export-parity": "M03 y M04 proporcionan la comparación emparejada de políticas en C07. Interpreta la finalización por separado del error entre el puntaje nativo y su referencia.",
             },
@@ -3023,6 +3130,37 @@ def repair_bilingual_cell_parity(root: Path) -> int:
             nb["cells"][secondary + 1:secondary + 1] = [markdown_cell(description), code]
             write_notebook(path, nb)
             changes += 1
+
+    # Keep the sequential-cancellation level-3 comparator in the same order as
+    # its English counterpart. The legacy Spanish lesson placed M04 before the
+    # aggregate, leaving an unmatched markdown gap that the mirror normalizer
+    # cannot safely merge without discarding content.
+    en_path, en = load("en", "03-sequential-control", "03-prior-methods-comparison.ipynb")
+    es_path, es = load("es", "03-sequential-control", "03-prior-methods-comparison.ipynb")
+    for notebook in (en, es):
+        aggregate_i = next((i for i, cell in enumerate(notebook["cells"])
+                            if cell["cell_type"] == "code"
+                            and ("fresh_runs = {primary_id: primary_result" in source_of(cell)
+                                 or "fresh_summary = aggregate([primary_result, secondary_result])" in source_of(cell))), None)
+        comparator_i = next((i for i, cell in enumerate(notebook["cells"])
+                             if cell["cell_type"] == "code"
+                             and 'state_art_policy = make_policy("M04"' in source_of(cell)), None)
+        if aggregate_i is None or comparator_i is None:
+            raise ValueError("sequential comparison is missing its aggregate or M04 comparator")
+        if comparator_i < aggregate_i:
+            title_i = comparator_i - 1
+            if title_i < 0 or notebook["cells"][title_i]["cell_type"] != "markdown":
+                raise ValueError("sequential M04 comparator has no adjacent explanatory heading")
+            block = notebook["cells"][title_i:comparator_i + 1]
+            del notebook["cells"][title_i:comparator_i + 1]
+            aggregate_i = next(i for i, cell in enumerate(notebook["cells"])
+                               if cell["cell_type"] == "code"
+                               and ("fresh_runs = {primary_id: primary_result" in source_of(cell)
+                                    or "fresh_summary = aggregate([primary_result, secondary_result])" in source_of(cell)))
+            notebook["cells"][aggregate_i + 1:aggregate_i + 1] = block
+            changes += 1
+    write_notebook(en_path, en)
+    write_notebook(es_path, es)
     return changes
 
 
