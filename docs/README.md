@@ -4,7 +4,7 @@ Use [matched investigations and fresh local execution](workbench/investigations.
 
 Read the [corrected scientific results](evaluation/corrected-results.md) for the full comparison and negative findings, and the [software design](design/SDD.md) for contracts and requirement gates.
 
-The prospective dynamic-control study is specified in [protocol NXR-DYN-001](evaluation/preregistered-dynamic-control-v1.md), with its machine-checked decision rules in [`dynamic-control-v1.json`](evaluation/preregistration/dynamic-control-v1.json). It remains blocked from confirmatory generation until its generator, methods, and source digests pass independent review.
+The prospective dynamic-control study is specified in [protocol NXR-DYN-001](evaluation/preregistered-dynamic-control-v1.md), with its machine-checked decision rules in [`dynamic-control-v1.json`](evaluation/preregistration/dynamic-control-v1.json). The pilot-only paired power planner and its receipt format are documented in that protocol and implemented by `scripts/plan_paired_power.py`. The study remains blocked from confirmatory generation until its authored scenarios, executable environment, methods, independent reviews, and source digests pass their gates.
 
 The [benchmark adequacy audit](evaluation/benchmark-adequacy.md) exposes the frozen core's state-machine ceiling and seed-invariant outcomes. The [event-response audit](evaluation/event-response-audit.md) scores action choice, event invariants and final goal verification separately across six frozen cases; the Benchmark page displays those source-bound counts apart from the core results.
 
