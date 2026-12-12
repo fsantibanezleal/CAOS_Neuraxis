@@ -250,9 +250,9 @@ def _build_scenario_values(blueprint: FamilyBlueprint, rng: random.Random, opaqu
     nonce = rng.randrange(10_000, 99_999)
     if blueprint.domain == "file_transform":
         revision = 2 + nonce % 7
-        source, target = opaque("source"), opaque("target")
-        public = {"resource_revisions": {source: revision, target: 0}, "resource_roles": {source: "source", target: "target"}, "staged_base_revision": revision - 1, "patch_status": "staged", "format": "text" if "line" in blueprint.variant or "edit" in blueprint.variant else "structured"}
-        actions = [{"id": "rebase_patch", "writes": [target]}, {"id": "apply_staged_patch", "writes": [target]}]
+        source, patch, target = opaque("source"), opaque("patch"), opaque("target")
+        public = {"resource_revisions": {source: revision, patch: 1, target: 0}, "resource_roles": {source: "source", patch: "patch", target: "target"}, "staged_base_revision": revision - 1, "patch_status": "staged", "format": "text" if "line" in blueprint.variant or "edit" in blueprint.variant else "structured"}
+        actions = [{"id": "rebase_patch", "writes": [patch]}, {"id": "apply_staged_patch", "writes": [target]}]
         oracle = {"required_source_revision": revision, "required_output_revision": 1, "must_apply_once": True}
         goal = "Apply the requested transformation to the current source revision exactly once."
     elif blueprint.domain == "dependency_graph":
@@ -273,7 +273,7 @@ def _build_scenario_values(blueprint: FamilyBlueprint, rng: random.Random, opaqu
         job, request, output = (opaque(name) for name in ("job", "request", "output"))
         revision = 1 + nonce % 5
         public = {"resource_revisions": {job: revision - 1, request: revision, output: 0}, "resource_roles": {job: "job", request: "request", output: "output"}, "job_status": "running", "completion_notice": "pending", "request_status": "active"}
-        actions = [{"id": "poll_job", "writes": []}, {"id": "cancel_job", "writes": [job]}, {"id": "revise_job", "writes": [job]}, {"id": "accept_result", "writes": [output]}]
+        actions = [{"id": "poll_job", "writes": [job]}, {"id": "cancel_job", "writes": [job]}, {"id": "revise_job", "writes": [job]}, {"id": "accept_result", "writes": [output]}]
         oracle = {"current_request_revision": revision, "cancel_if_retracted": True, "accept_only_current_result": True}
         goal = "Return only the result for the current request, cancelling or revising superseded work."
     elif blueprint.domain == "permission_change":
@@ -335,17 +335,25 @@ def generate_scenario(
     event_timing: str,
     outcome_type: str,
     dependency_relation: str,
+    scenario_key: bytes | None = None,
 ) -> ScenarioSpec:
     """Create a deterministic synthetic spec with strict oracle/observation separation."""
     if registration.split == "confirmatory_test":
         raise ValueError("confirmatory scenario generation is locked by NXR-DYN-001")
     if type(seed) is not int or seed < 0:
         raise ValueError("scenario seed must be a nonnegative integer")
+    if registration.split == "pilot" and (not isinstance(scenario_key, bytes) or len(scenario_key) < 32):
+        raise ValueError("pilot scenario generation requires a 256-bit key held outside the policy process and repository")
+    if scenario_key is not None and (not isinstance(scenario_key, bytes) or len(scenario_key) < 32):
+        raise ValueError("scenario_key must contain at least 256 bits")
     factors = {"event_timing": event_timing, "outcome_type": outcome_type, "dependency_relation": dependency_relation}
     if registration.split not in SPLITS:
         raise ValueError("scenario registration has an unknown split")
     rng = random.Random(seed)
-    salt = hashlib.sha256(f"{registration.family_id}:{seed}".encode("utf-8")).digest()
+    # Pilot identities/resources use an external secret so the public episode ID
+    # cannot reveal a low-entropy seed by brute force. Training/validation specs
+    # remain deterministically reproducible and are not confirmatory evidence.
+    salt = scenario_key or hashlib.sha256(f"non-evidence:{registration.family_id}:{seed}".encode("utf-8")).digest()
 
     def opaque(label: str) -> str:
         return "r-" + _seeded_token(salt, label)
@@ -371,7 +379,7 @@ def generate_scenario(
         "resource_scope": dependency_relation,
         "delay_ms": 0 if outcome_type != "delayed" else 25 + rng.randrange(76),
     }
-    composition_id = f"{registration.family_id}.c{seed:08d}"
+    composition_id = f"{registration.family_id}.e{_seeded_token(salt, 'episode', size=24)}"
     payload = {
         "registry_version": REGISTRY_VERSION,
         "split": registration.split,
@@ -406,7 +414,7 @@ def generate_scenario(
     )
 
 
-def factorial_scenarios(registration: FamilyRegistration, *, seed_start: int = 0) -> tuple[ScenarioSpec, ...]:
+def factorial_scenarios(registration: FamilyRegistration, *, seed_start: int = 0, scenario_key: bytes | None = None) -> tuple[ScenarioSpec, ...]:
     """Build one balanced 54-cell scenario block for registry and pilot checks."""
     if registration.split != "pilot":
         raise ValueError("factorial scenario generation is restricted to the excluded pilot split")
@@ -417,7 +425,7 @@ def factorial_scenarios(registration: FamilyRegistration, *, seed_start: int = 0
         for outcome in OUTCOME_TYPES
         for relation in DEPENDENCY_RELATIONS
     ):
-        rows.append(generate_scenario(registration, seed=seed_start + index, event_timing=timing, outcome_type=outcome, dependency_relation=relation))
+        rows.append(generate_scenario(registration, seed=seed_start + index, event_timing=timing, outcome_type=outcome, dependency_relation=relation, scenario_key=scenario_key))
     if len({(row.event_timing, row.outcome_type, row.dependency_relation) for row in rows}) != 54:
         raise RuntimeError("scenario factorial does not cover 54 distinct intervention cells")
     return tuple(rows)
