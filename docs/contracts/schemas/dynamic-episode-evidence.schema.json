@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neuraxis.ml.fasl-work.com/contracts/dynamic-episode-evidence.schema.json",
+  "title": "Neuraxis dynamic-control episode evidence",
+  "type": "object",
+  "required": [
+    "schema",
+    "record_kind",
+    "identity",
+    "condition_id",
+    "budget",
+    "budget_sha256",
+    "schedule_sha256",
+    "lineage",
+    "status",
+    "success",
+    "verification",
+    "failure",
+    "events",
+    "event_errors",
+    "decisions",
+    "effect_receipts",
+    "trace",
+    "counters",
+    "timing",
+    "policy_worker_peak_rss_bytes",
+    "content_sha256"
+  ],
+  "properties": {
+    "schema": { "const": "dynamic-episode-evidence/1.0.0" },
+    "record_kind": { "const": "engineering_run" },
+    "identity": {
+      "type": "object",
+      "required": ["split", "family_id", "tool_schema_lineage", "composition_id", "seed"],
+      "properties": {
+        "split": { "enum": ["train", "validation", "pilot", "confirmatory_test"] },
+        "family_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$" },
+        "tool_schema_lineage": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$" },
+        "composition_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$" },
+        "seed": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "condition_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$" },
+    "budget": {
+      "type": "object",
+      "required": ["deadline_ms", "maximum_tool_calls", "maximum_policy_calls", "maximum_observation_bytes"],
+      "properties": {
+        "deadline_ms": { "type": "integer", "minimum": 1 },
+        "maximum_tool_calls": { "type": "integer", "minimum": 1 },
+        "maximum_policy_calls": { "type": "integer", "minimum": 1 },
+        "maximum_observation_bytes": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "budget_sha256": { "$ref": "#/$defs/digest" },
+    "schedule_sha256": { "$ref": "#/$defs/digest" },
+    "lineage": {
+      "type": "object",
+      "required": ["method_sha256", "family_sha256", "environment_sha256", "runtime_sha256", "checkpoint_sha256"],
+      "properties": {
+        "method_sha256": { "$ref": "#/$defs/digest" },
+        "family_sha256": { "$ref": "#/$defs/digest" },
+        "environment_sha256": { "$ref": "#/$defs/digest" },
+        "runtime_sha256": { "$ref": "#/$defs/digest" },
+        "checkpoint_sha256": { "oneOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    },
+    "status": {
+      "enum": [
+        "verified_success",
+        "verified_failure",
+        "running",
+        "deadline_exceeded",
+        "tool_call_budget_exceeded",
+        "policy_call_budget_exceeded",
+        "observation_budget_exceeded",
+        "policy_error",
+        "abstained",
+        "broker_rejected",
+        "event_timeout",
+        "event_order_drift",
+        "event_error",
+        "effect_effect_unknown",
+        "effect_failed_verified",
+        "effect_cancelled_verified",
+        "missing_scheduled_events",
+        "runner_error",
+        "close_error",
+        "policy_close_error"
+      ]
+    },
+    "success": { "type": "boolean" },
+    "verification": { "type": "object" },
+    "failure": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["phase", "type", "message"],
+          "properties": {
+            "phase": { "type": "string" },
+            "type": { "type": "string" },
+            "message": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "events": { "type": "array", "items": { "type": "object" } },
+    "event_errors": { "type": "array", "items": { "type": "object" } },
+    "decisions": { "type": "array", "items": { "type": "object" } },
+    "effect_receipts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string" } },
+        "additionalProperties": true
+      }
+    },
+    "trace": { "type": "array", "items": { "type": "object" } },
+    "counters": {
+      "type": "object",
+      "required": ["policy_calls", "tool_calls", "observation_bytes"],
+      "properties": {
+        "policy_calls": { "type": "integer", "minimum": 0 },
+        "tool_calls": { "type": "integer", "minimum": 0 },
+        "observation_bytes": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "timing": {
+      "type": "object",
+      "required": ["wall_ms", "peak_rss_bytes"],
+      "properties": {
+        "wall_ms": { "type": "number", "minimum": 0 },
+        "peak_rss_bytes": { "type": ["integer", "null"], "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "policy_worker_peak_rss_bytes": { "type": ["integer", "null"], "minimum": 0 },
+    "content_sha256": { "$ref": "#/$defs/digest" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}
