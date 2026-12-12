@@ -185,7 +185,7 @@ acceptance until the live surfaces are reviewed by Felipe.
 ### Current deployed baseline
 
 Release 0.02.026 is the deployed baseline. It adopts CAOS Product Template 0.15.017 and shared shell 0.26.4. The release
-receipt [`docs/validation/0.02.026/release.json`](../../validation/0.02.026/release.json) records the exact deployed
+receipt [`docs/validation/0.02.026/release.json`](../validation/0.02.026/release.json) records the exact deployed
 commit and static archive digest, passing task/develop/main workflows, HTTPS and the production shell gate over 1,789
 measured states with zero failures and zero waivers. The gate covers the live `/` document route, `/app` surface route,
 all scientific and story routes, both languages, and the required viewport/theme/focus conditions. This evidence closes
