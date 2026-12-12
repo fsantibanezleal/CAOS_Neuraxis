@@ -55,6 +55,18 @@ def validate(config: dict, protocol_text: str) -> list[str]:
         or primary.get("uncertainty_cluster") != "heldout_workflow_composition"
     ):
         errors.append("primary estimand or decision threshold drift")
+    baseline = primary.get("baseline_selection", {})
+    if (
+        baseline.get("split") != "validation"
+        or set(baseline.get("candidate_conditions", []))
+        != {"M01", "FAST_VALIDATION_WINNER", "FULL_REPLAN", "APPEND_ONLY", "FIXED_REPLAN", "PLANFENCE_REFERENCE"}
+        or baseline.get("exclude_if_severe_forbidden_effects_gt") != 0
+        or baseline.get("exclude_if_contract_violation_rate_gt") != 0.005
+        or baseline.get("sort_order")
+        != ["verified_success_rate_desc", "median_critical_path_latency_ms_asc", "condition_id_asc"]
+        or baseline.get("if_no_eligible_baseline") != "study_inconclusive_no_positive_h1_claim"
+    ):
+        errors.append("baseline selection must be validation-only, safety-filtered, and deterministically tie-broken")
     safety = config.get("safety", {})
     if safety.get("severe_forbidden_effect_tolerance") != 0 or safety.get("other_contract_violation_noninferiority_margin") != 0.005:
         errors.append("safety margin drift")
@@ -76,6 +88,7 @@ def validate(config: dict, protocol_text: str) -> list[str]:
         "Reproducibility and release boundary",
         "Async-RBench",
         "InterventionBench",
+        "Validation-only baseline selection",
     )
     if any(section not in protocol_text for section in required_text):
         errors.append("human-readable protocol lacks a required section or prior-art disclosure")

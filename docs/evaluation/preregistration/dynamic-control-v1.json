@@ -51,7 +51,25 @@
     "minimum_absolute_improvement": 0.05,
     "one_sided_alpha": 0.05,
     "power": 0.8,
-    "strongest_baseline_selected_on": "validation_only",
+    "baseline_selection": {
+      "split": "validation",
+      "candidate_conditions": [
+        "M01",
+        "FAST_VALIDATION_WINNER",
+        "FULL_REPLAN",
+        "APPEND_ONLY",
+        "FIXED_REPLAN",
+        "PLANFENCE_REFERENCE"
+      ],
+      "exclude_if_severe_forbidden_effects_gt": 0,
+      "exclude_if_contract_violation_rate_gt": 0.005,
+      "sort_order": [
+        "verified_success_rate_desc",
+        "median_critical_path_latency_ms_asc",
+        "condition_id_asc"
+      ],
+      "if_no_eligible_baseline": "study_inconclusive_no_positive_h1_claim"
+    },
     "uncertainty_cluster": "heldout_workflow_composition"
   },
   "safety": {

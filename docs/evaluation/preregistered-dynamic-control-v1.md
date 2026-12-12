@@ -31,6 +31,10 @@ The primary estimand is the paired difference in verified end-to-end task succes
 
 The five percentage-point H1 target is a minimum practically relevant effect chosen for this study, not a fact about users. Report raw paired counts, family-stratified estimates, absolute outcomes, and uncertainty even if the test is underpowered. H2 and H3 are secondary and cannot rescue a failed primary hypothesis.
 
+### Validation-only baseline selection
+
+Before opening the confirmatory split, select the comparator from M01, `FAST_VALIDATION_WINNER`, `FULL_REPLAN`, `APPEND_ONLY`, `FIXED_REPLAN`, and `PLANFENCE_REFERENCE` using validation outcomes only. Exclude a condition with any severe forbidden effect or a contract-violation rate above 0.005. From the remaining conditions, choose the highest verified-success rate; break ties by lower median critical-path latency and then ascending condition ID. If no baseline is eligible, report the study as inconclusive and do not make a positive H1 claim. `M12_OUTCOME_AWARE` is never eligible to select itself as the comparison baseline. This rule is frozen before pilot data collection and confirmatory assignment generation.
+
 ## Conditions and information parity
 
 The confirmatory matrix must include, at minimum:

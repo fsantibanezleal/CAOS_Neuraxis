@@ -1,6 +1,6 @@
 # Learning and control for a software System One
 
-Research date: 2026-09-20. Authoring scope: learning, control, uncertainty, delegation, and comparative evaluation. This is a research dossier, not an implementation or a claim of measured product performance. Source records, access depth, and caveats are in `sources-learning.json`.
+Initial review: 2026-09-20; last verified update: 2026-12-12. Authoring scope: learning, control, uncertainty, delegation, and comparative evaluation. This is a research dossier, not an implementation or a claim of measured product performance. Source records, access depth, and caveats are in `sources-learning.json`.
 
 ## 1. Decision supported by the literature
 
