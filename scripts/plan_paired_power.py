@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -51,7 +52,11 @@ def main() -> int:
         gpu_hours_per_condition_episode=args.gpu_hours_per_condition_episode,
         gpu_hour_cap=args.gpu_hour_cap,
     )
-    receipt = {"plan": json.loads(plan.canonical_json()), "sha256": plan.sha256()}
+    receipt = {
+        "pilot_evidence_sha256": hashlib.sha256(args.pilot_json.read_bytes()).hexdigest(),
+        "plan": json.loads(plan.canonical_json()),
+        "sha256": plan.sha256(),
+    }
     rendered = json.dumps(receipt, indent=2, sort_keys=True) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

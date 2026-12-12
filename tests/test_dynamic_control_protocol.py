@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "data-pipeline"))
 
 from pipeline import dynamic_control as dynamic  # noqa: E402
+from pipeline.power import paired_binary_power_plan  # noqa: E402
 
 
 def family_registry():
@@ -25,12 +26,31 @@ def family_registry():
     ]
 
 
-def valid_freeze(registry, salt, config):
+def write_power_receipt(path):
+    plan = paired_binary_power_plan(
+        pilot_pairs=120,
+        pilot_discordant=50,
+        heldout_families=8,
+        gpu_hours_per_condition_episode=0.000001,
+        gpu_hour_cap=24.0,
+    )
+    pilot_digest = hashlib.sha256(b"recorded pilot evidence").hexdigest()
+    receipt = {
+        "pilot_evidence_sha256": pilot_digest,
+        "plan": json.loads(plan.canonical_json()),
+        "sha256": plan.sha256(),
+    }
+    path.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
+    return receipt
+
+
+def valid_freeze(registry, salt, config, receipt):
     methods = {key: hashlib.sha256(key.encode()).hexdigest() for key in dynamic.CONDITIONS}
     protocol_hash = dynamic.protocol_digest()
     family_hash = dynamic._canonical_digest(dynamic._validate_registry(registry))
     methods_hash = dynamic._canonical_digest(methods)
-    power_hash = hashlib.sha256(b"paired-binomial-power-calculation-v1").hexdigest()
+    power_hash = receipt["sha256"]
+    pilot_hash = receipt["pilot_evidence_sha256"]
     reviewers = [
         {
             "reviewer_id": reviewer,
@@ -39,6 +59,7 @@ def valid_freeze(registry, salt, config):
             "family_registry_sha256": family_hash,
             "method_registry_sha256": methods_hash,
             "power_calculation_sha256": power_hash,
+            "pilot_evidence_sha256": pilot_hash,
             "evidence_url": f"https://github.com/fsantibanezleal/CAOS_Neuraxis/pull/{index}#review",
         }
         for index, reviewer in enumerate(("reviewer-a", "reviewer-b"), start=1)
@@ -52,8 +73,9 @@ def valid_freeze(registry, salt, config):
         "method_sha256": methods,
         "method_registry_sha256": methods_hash,
         "power_calculation_sha256": power_hash,
-        "compositions_per_family": 54,
-        "power_calculated_compositions_per_family": 54,
+        "pilot_evidence_sha256": pilot_hash,
+        "compositions_per_family": receipt["plan"]["compositions_per_family"],
+        "power_calculated_compositions_per_family": receipt["plan"]["compositions_per_family"],
         "policy_fit_split": "train",
         "policy_tuning_split": "validation",
         "sealed_split": "confirmatory_test",
@@ -85,18 +107,22 @@ def test_frozen_generation_covers_all_54_factorial_cells_and_repeats_exactly(tmp
     config["confirmatory_generation_authorized"] = True
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
+    receipt_path = tmp_path / "power-calculation.json"
+    receipt = write_power_receipt(receipt_path)
     config_path.write_text(json.dumps(config, sort_keys=True), encoding="utf-8")
     protocol_path.write_text("independently reviewed protocol", encoding="utf-8")
     monkeypatch.setattr(dynamic, "CONFIG_PATH", config_path)
     monkeypatch.setattr(dynamic, "PROTOCOL_PATH", protocol_path)
+    monkeypatch.setattr(dynamic, "POWER_RECEIPT_PATH", receipt_path)
 
     registry = family_registry()
     salt = bytes(range(32))
-    freeze = valid_freeze(registry, salt, config)
-    generated = dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
-    regenerated = dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
+    freeze = valid_freeze(registry, salt, config, receipt)
+    compositions = freeze["compositions_per_family"]
+    generated = dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=compositions)
+    regenerated = dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=compositions)
 
-    assert len(generated) == 8 * 54
+    assert len(generated) == 8 * compositions
     assert generated == regenerated
     assert len({item.seed for item in generated}) == len(generated)
     assert all(set(item.method_order) == dynamic.CONDITIONS for item in generated)
@@ -115,13 +141,16 @@ def test_freeze_rejects_salt_and_reviewer_drift(tmp_path, monkeypatch):
     config["confirmatory_generation_authorized"] = True
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
+    receipt_path = tmp_path / "power-calculation.json"
+    receipt = write_power_receipt(receipt_path)
     config_path.write_text(json.dumps(config, sort_keys=True), encoding="utf-8")
     protocol_path.write_text("independently reviewed protocol", encoding="utf-8")
     monkeypatch.setattr(dynamic, "CONFIG_PATH", config_path)
     monkeypatch.setattr(dynamic, "PROTOCOL_PATH", protocol_path)
+    monkeypatch.setattr(dynamic, "POWER_RECEIPT_PATH", receipt_path)
     registry = family_registry()
     salt = bytes(range(32))
-    freeze = valid_freeze(registry, salt, config)
+    freeze = valid_freeze(registry, salt, config, receipt)
     with pytest.raises(ValueError, match="salt"):
         dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=b"y" * 32, compositions_per_family=54)
     freeze["reviewers"] = freeze["reviewers"][:1]
@@ -129,18 +158,47 @@ def test_freeze_rejects_salt_and_reviewer_drift(tmp_path, monkeypatch):
         dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
 
 
+def test_freeze_rejects_fabricated_or_changed_power_receipt_digest(tmp_path, monkeypatch):
+    config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
+    config["confirmatory_generation_authorized"] = True
+    config_path = tmp_path / "dynamic-control.json"
+    protocol_path = tmp_path / "protocol.md"
+    receipt_path = tmp_path / "power-calculation.json"
+    receipt = write_power_receipt(receipt_path)
+    config_path.write_text(json.dumps(config, sort_keys=True), encoding="utf-8")
+    protocol_path.write_text("independently reviewed protocol", encoding="utf-8")
+    monkeypatch.setattr(dynamic, "CONFIG_PATH", config_path)
+    monkeypatch.setattr(dynamic, "PROTOCOL_PATH", protocol_path)
+    monkeypatch.setattr(dynamic, "POWER_RECEIPT_PATH", receipt_path)
+    registry = family_registry()
+    salt = bytes(range(32))
+    freeze = valid_freeze(registry, salt, config, receipt)
+    freeze["power_calculation_sha256"] = hashlib.sha256(b"hand-entered digest").hexdigest()
+    with pytest.raises(ValueError, match="persisted planner receipt"):
+        dynamic.generate_confirmatory_specs(
+            config,
+            registry,
+            freeze,
+            test_salt=salt,
+            compositions_per_family=freeze["compositions_per_family"],
+        )
+
+
 def test_freeze_rejects_sample_size_split_or_resource_cap_drift(tmp_path, monkeypatch):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
     config["confirmatory_generation_authorized"] = True
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
+    receipt_path = tmp_path / "power-calculation.json"
+    receipt = write_power_receipt(receipt_path)
     config_path.write_text(json.dumps(config, sort_keys=True), encoding="utf-8")
     protocol_path.write_text("independently reviewed protocol", encoding="utf-8")
     monkeypatch.setattr(dynamic, "CONFIG_PATH", config_path)
     monkeypatch.setattr(dynamic, "PROTOCOL_PATH", protocol_path)
+    monkeypatch.setattr(dynamic, "POWER_RECEIPT_PATH", receipt_path)
     registry = family_registry()
     salt = bytes(range(32))
-    freeze = valid_freeze(registry, salt, config)
+    freeze = valid_freeze(registry, salt, config, receipt)
     freeze["estimated_gpu_hours"] = 25
     with pytest.raises(ValueError, match="preregistered cap"):
         dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
