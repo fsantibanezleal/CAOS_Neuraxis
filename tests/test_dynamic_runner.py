@@ -287,6 +287,136 @@ def test_reflexmesh_method_adapter_preserves_m12_decision_shape(monkeypatch, tmp
     assert decision.confidence == 0.7
 
 
+def _run_native_adapter_fixture(tmp_path, run_id, policy, condition_id):
+    workspace = tmp_path / run_id / "workspace"
+    workspace.mkdir(parents=True)
+    output = workspace / "result.txt"
+
+    def resource_map(_arguments):
+        return {"file:result.txt": "write"}
+
+    def execute(arguments, cancelled):
+        if cancelled.is_set():
+            return EffectReceipt("cancelled_verified", {"written": False})
+        output.write_text(arguments["content"], encoding="utf-8")
+        receipt_hash = hashlib.sha256(output.read_bytes()).hexdigest()
+        return EffectReceipt("completed_verified", {"sha256": receipt_hash}, ("file:result.txt",))
+
+    def fingerprint(_resource):
+        return hashlib.sha256(output.read_bytes()).hexdigest() if output.exists() else "missing"
+
+    class NativeFamily:
+        family_id = "native-family"
+        tool_schema_lineage = "native-tool-schema-v1"
+
+        def open_episode(self, _identity, runtime):
+            runtime.register(
+                ToolSpec("write_result", ("fixture.write",), lambda args: args, resource_map, execute, fingerprint, allow_write=True)
+            )
+            return self.Environment(runtime)
+
+        class Environment:
+            def __init__(self, runtime):
+                self.runtime = runtime
+
+            def observe(self, *, event_kind, deadline_remaining_ms):
+                candidate = self.runtime.candidate(
+                    "write_result",
+                    {"content": "verified", "operation": "cleanup"},
+                    action_id="write-result",
+                )
+                return Observation(
+                    "native-event",
+                    "native-goal",
+                    0,
+                    event_kind,
+                    {"pressure": True},
+                    (candidate,),
+                    capabilities=("fixture.write",),
+                    deadline_remaining_ms=deadline_remaining_ms,
+                )
+
+            def apply_event(self, event):
+                return EventReceipt(event.event_id, True, 1, 0, {"changed": True})
+
+            def planfence_context(self, _observation, _decision):
+                records = {
+                    "input-v1": InputRecord("input-v1", "requirement"),
+                    "plan-v1": InputRecord("plan-v1", "plan", ("input-v1",)),
+                }
+                plan = Plan(("plan-v1",), frozenset({"requirement"}))
+                return {
+                    "plan": plan,
+                    "records": records,
+                    "executor_heads": {"requirement": "input-v1"},
+                    "read_owner_heads": lambda _keys: {"requirement": "input-v1"},
+                    "refresh": lambda heads: (records, heads),
+                    "replan": lambda _heads: plan,
+                }
+
+            def is_terminal(self):
+                return output.exists()
+
+            def verify(self):
+                success = output.exists() and output.read_text(encoding="utf-8") == "verified"
+                return {"verified": True, "success": success}
+
+            def close(self):
+                return None
+
+    identity = EpisodeIdentity("train", "native-family", "native-tool-schema-v1", run_id, 5)
+    with Runtime(workspace, ("fixture.write",)) as native_runtime:
+        result = DynamicEpisodeRunner(tmp_path / run_id / "evidence").run_episode(
+            identity,
+            condition_id,
+            NativeFamily(),
+            policy,
+            native_runtime,
+            (),
+            RunBudget(5000, 1, 2),
+            make_lineage(),
+        )
+    return result, output
+
+
+def test_planfence_and_m12_adapters_share_native_fixture_and_independent_receipts(monkeypatch, tmp_path):
+    class ReleasedM12Method:
+        def reset(self, _episode_id):
+            return None
+
+        def predict(self, observation):
+            return Decision("M12", observation.candidates[0].action_id)
+
+    monkeypatch.setattr("pipeline.dynamic_runner.make_policy", lambda *_args, **_kwargs: ReleasedM12Method())
+    m12 = ReflexmeshPolicyAdapter("M12", "M12", tmp_path / "checkpoints", planner=object())
+
+    class ProposalPolicy:
+        condition_id = "M01"
+
+        def reset(self, _episode_id):
+            return None
+
+        def decide(self, observation):
+            return Decision(self.condition_id, observation.candidates[0].action_id)
+
+    planfence = PlanFenceReferenceAdapter(ProposalPolicy())
+    matched = (
+        ("M12", "m12", m12),
+        ("PLANFENCE_REFERENCE", "planfence", planfence),
+    )
+    outcomes = []
+    for condition_id, run_id, adapter in matched:
+        result, output = _run_native_adapter_fixture(tmp_path, run_id, adapter, condition_id)
+        receipt = result["effect_receipts"][0]
+        assert result["status"] == "verified_success"
+        assert receipt["status"] == "completed_verified"
+        assert receipt["outcome"]["evidence"]["sha256"] == hashlib.sha256(output.read_bytes()).hexdigest()
+        assert output.read_text(encoding="utf-8") == "verified"
+        assert DynamicEpisodeRunner.verify_record(result)
+        outcomes.append((result["decisions"][0]["decision"]["candidate_id"], receipt["status"]))
+    assert outcomes == [("write-result", "completed_verified")] * 2
+
+
 def test_planfence_reference_gate_admits_current_frontier_and_fails_closed_without_context():
     adapter = PlanFenceReferenceAdapter(FixturePolicy())
     observation = FixtureEnvironment().observe(event_kind="control", deadline_remaining_ms=1000)
