@@ -42,6 +42,10 @@ SCHEMA_VERSION = "dynamic-episode-evidence/1.0.0"
 MAX_RECORD_BYTES = 16 * 1024 * 1024
 
 
+class PolicyStartupTimeout(TimeoutError):
+    """Policy process startup or reconstruction exceeded the episode deadline."""
+
+
 def canonical_json(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
@@ -228,7 +232,7 @@ class ProcessPolicyAdapter:
         self._connection = None
         self.peak_worker_rss_bytes: int | None = None
 
-    def reset(self, episode_id: str) -> None:
+    def reset(self, episode_id: str, *, timeout_ms: int | None = None) -> None:
         if not self.reuse_worker or self._process is None or not self._process.is_alive():
             self.close()
             context = multiprocessing.get_context("spawn")
@@ -237,8 +241,19 @@ class ProcessPolicyAdapter:
             self._process.start()
             child.close()
             self._connection = parent
-        self._request({"command": "reset", "episode_id": episode_id}, self.timeout_ms)
+        reset_timeout = self.timeout_ms if timeout_ms is None else min(self.timeout_ms, timeout_ms)
+        self._request({"command": "reset", "episode_id": episode_id}, max(1, reset_timeout))
         self._sample_worker_memory()
+
+    def reset_for_episode(self, episode_id: str, deadline_remaining_ms: float) -> None:
+        """Include worker startup and fresh-policy construction in the episode deadline."""
+        remaining = int(deadline_remaining_ms)
+        if remaining <= 0:
+            raise PolicyStartupTimeout("episode deadline expired before policy worker startup")
+        try:
+            self.reset(episode_id, timeout_ms=remaining)
+        except TimeoutError as error:
+            raise PolicyStartupTimeout(str(error)) from error
 
     def end_episode(self) -> None:
         """Close one-shot workers while retaining explicitly reusable processes."""
@@ -562,7 +577,11 @@ class DynamicEpisodeRunner:
                     event_errors.append({"event_id": event.event_id, "type": type(error).__name__, "message": str(error)[:1000]})
 
         try:
-            policy.reset(identity.composition_id)
+            reset_for_episode = getattr(policy, "reset_for_episode", None)
+            if callable(reset_for_episode):
+                reset_for_episode(identity.composition_id, max(0.0, (deadline - time.perf_counter()) * 1000))
+            else:
+                policy.reset(identity.composition_id)
             environment = family.open_episode(identity, runtime)
             bind_environment = getattr(policy, "bind_environment", None)
             if callable(bind_environment):
@@ -685,6 +704,9 @@ class DynamicEpisodeRunner:
                 status = "verified_success"
             elif status == "completed" and verification.get("verified") is True:
                 status = "verified_failure"
+        except PolicyStartupTimeout as error:
+            failure = {"phase": "policy_startup", "type": type(error).__name__, "message": str(error)[:2000]}
+            status = "policy_startup_timeout"
         except Exception as error:
             failure = {"phase": "runner", "type": type(error).__name__, "message": str(error)[:2000]}
             status = "runner_error"

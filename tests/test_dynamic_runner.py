@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import time
 from pathlib import Path
 
 import pytest
@@ -163,6 +164,11 @@ def process_policy_factory_with_log(condition_id="M01", log_path=""):
     return process_policy_factory(condition_id)
 
 
+def slow_process_policy_factory(condition_id="M01"):
+    time.sleep(5)
+    return process_policy_factory(condition_id)
+
+
 def make_identity(composition="composition-1"):
     return EpisodeIdentity("train", "independent-family", "schema-v1", composition, 17)
 
@@ -230,6 +236,29 @@ def test_reused_process_worker_reconstructs_policy_for_each_episode(tmp_path):
         assert factory_log.read_text(encoding="utf-8").splitlines() == ["created", "created"]
     finally:
         policy.close()
+
+
+def test_policy_startup_is_bounded_by_episode_deadline(tmp_path):
+    policy = ProcessPolicyAdapter(
+        "M01", "test_dynamic_runner:slow_process_policy_factory", timeout_ms=10_000
+    )
+    runtime = FakeRuntime()
+    started = time.perf_counter()
+    result = DynamicEpisodeRunner(tmp_path).run_episode(
+        make_identity(),
+        "M01",
+        FixtureFamily(),
+        policy,
+        runtime,
+        (),
+        RunBudget(50, 1, 1),
+        make_lineage(),
+    )
+
+    assert result["status"] == "policy_startup_timeout"
+    assert result["failure"]["phase"] == "policy_startup"
+    assert runtime.calls == []
+    assert time.perf_counter() - started < 2
 
 
 def test_reflexmesh_method_adapter_preserves_m12_decision_shape(monkeypatch, tmp_path):
