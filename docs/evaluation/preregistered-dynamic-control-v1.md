@@ -15,9 +15,9 @@ The study tests a bounded software-workflow claim. It does not test general inte
 
 ## Prior art and boundary of the proposed contribution
 
-Async-RBench defines event-response contracts and tests asynchronous execution; AsyncTool studies delayed multi-task tool feedback; InterruptBench studies additions, revisions, and retractions during persistent web tasks; InterventionBench measures mid-task goal changes. Therefore asynchronous response, interruption handling, event contracts, and replanning are not new contributions by themselves. NXR-DYN-001 tests dependency-scoped invalidation: each pending proposal records the resource revisions and permission facts it read, and a visible event invalidates only proposals whose declared read set intersects the changed facts. An unaffected proposal may continue; an affected proposal must be re-observed and re-admitted before execution. The execution broker remains authoritative and independently checks permissions, revisions, preconditions, and postconditions.
+Async-RBench defines event-response contracts and tests asynchronous execution; AsyncTool studies delayed multi-task tool feedback; InterruptBench studies additions, revisions, and retractions during persistent web tasks; InterventionBench measures mid-task goal changes. The official PlanFence paper (Chen et al., arXiv:2609.03340v2) already specifies derivation-currency checks: exact plan-input lineage, an action-specific dependency frontier, owner-head validation, one replan, then fail-closed blocking. It reports controlled safety and coordination-cost results, not general task-accuracy gains. Therefore asynchronous response, interruption handling, event contracts, dependency-scoped invalidation, and replanning are not new contributions by themselves. The execution broker remains authoritative and independently checks permissions, revisions, preconditions, and postconditions.
 
-This dependency-scoped policy is a candidate mechanism, not an established novel method. Prior art in optimistic concurrency control, MVCC, incremental build systems, dependency tracking, workflow repair, and agent interruption remains relevant. The candidate will be described as an engineering composition unless the component-level literature review finds a defensible gap. A null or negative result will be reported without renaming the mechanism as a demonstrated advance.
+The dependency-scoped runtime path is an engineering adaptation and must not be presented as a novel method. The experiment includes a PlanFence-reference arm that records exact input lineage, reconstructs the declared action frontier, checks authoritative heads, refreshes mismatches, permits one replan, and blocks on incomplete or repeated conflict. M12 is tested separately as an outcome-aware allocation method layered over the same action-safety contract; its distinguishing decision is when additional computation is expected to improve verified completion enough to justify its latency and budget cost. This distinction is a testable hypothesis, not an established novelty claim. The comparison also includes proactive synchronization, full replanning, append-only continuation, and a validation-selected fixed schedule. Prior art in optimistic concurrency control, MVCC, incremental build systems, dependency tracking, workflow repair, and agent interruption remains relevant. A null or negative result will be reported without renaming an engineering adaptation as a demonstrated advance.
 
 ## Hypotheses and estimands
 
@@ -31,6 +31,10 @@ The primary estimand is the paired difference in verified end-to-end task succes
 
 The five percentage-point H1 target is a minimum practically relevant effect chosen for this study, not a fact about users. Report raw paired counts, family-stratified estimates, absolute outcomes, and uncertainty even if the test is underpowered. H2 and H3 are secondary and cannot rescue a failed primary hypothesis.
 
+### Validation-only baseline selection
+
+Before opening the confirmatory split, select the comparator from M01, `FAST_VALIDATION_WINNER`, `FULL_REPLAN`, `APPEND_ONLY`, `FIXED_REPLAN`, and `PLANFENCE_REFERENCE` using validation outcomes only. Exclude a condition with any severe forbidden effect or a contract-violation rate above 0.005. From the remaining conditions, choose the highest verified-success rate; break ties by lower median critical-path latency and then ascending condition ID. If no baseline is eligible, report the study as inconclusive and do not make a positive H1 claim. `M12_OUTCOME_AWARE` is never eligible to select itself as the comparison baseline. This rule is frozen before pilot data collection and confirmatory assignment generation.
+
 ## Conditions and information parity
 
 The confirmatory matrix must include, at minimum:
@@ -40,7 +44,8 @@ The confirmatory matrix must include, at minimum:
 3. full replanning after every relevant event;
 4. append-only continuation that does not invalidate pending work;
 5. fixed replanning schedule selected on validation only;
-6. the dependency-scoped candidate, with no access to hidden task truth.
+6. PlanFence-reference action-boundary validation, using the declared dependency frontier and the exact one-replan/fail-closed rule;
+7. M12 outcome-aware computation allocation, using the same action-safety contract and no access to hidden task truth.
 
 All conditions receive the same user goal, visible event stream, action/tool schemas, workspace contents, resource revisions, capabilities, deadline, maximum tool calls, and planner model/provider where applicable. Any model-facing condition receives the same observation serialization and token cap. The environment, evaluator, event scheduler, and oracle truth are isolated from policy processes. Policy outputs cannot create capabilities or bypass the action broker. If an external planner is unavailable, the confirmatory run does not silently substitute a different model; the run is blocked or the preregistered local planner condition is used for every relevant arm.
 
@@ -104,3 +109,4 @@ This document freezes the scientific comparison and decision rules; it does not 
 - Zou et al., [InterruptBench](https://arxiv.org/abs/2604.00892), additions, revisions, and retractions in persistent web tasks.
 - Lee et al., [InterventionBench](https://aclanthology.org/2026.findings-emnlp.698/), mid-task goal interventions across AppWorld and WebArena.
 - McClelland et al., [complementary learning systems](https://doi.org/10.1037/0033-295X.102.3.419), inspiration only; not evidence that this controller reproduces biological mechanisms.
+- Chen et al., [Derivation Currency in Distributed LLM-Agent Memory](https://arxiv.org/abs/2609.03340), PlanFence action-boundary reference method and conditional coordination-cost study.
