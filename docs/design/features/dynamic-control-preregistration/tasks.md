@@ -1,0 +1,25 @@
+# Dynamic-control preregistration tasks and convergence
+
+## Current convergence
+
+**Not converged.** The protocol guard and split-disjoint scenario-specification layer are implemented and have focused tests. They do not execute software effects or establish an experimental result. Do not close issue #121 or enable confirmatory generation from this partial state.
+
+## Tasks
+
+| Task | Requirement | State | Evidence / exit condition |
+|---|---|---|---|
+| Freeze protocol factors, safety rules, stopping rules and comparator set | DCP-001 | Implemented | `scripts/check_preregistration.py`; adversarial protocol tests |
+| Generate disjoint family/schema registrations and validate contract/verifier identities | DCP-003 | Implemented as specifications | `tests/test_dynamic_families.py`; hashes do not establish behavioral independence |
+| Generate deterministic 54-cell pilot specifications and reject confirmatory specs | DCP-004 | Implemented as specifications | `tests/test_dynamic_families.py`; no effects or outcomes are generated |
+| Implement independently verifiable, multi-step environments for each accepted family | DCP-003/004 | Open | Real Reflexmesh receipts, event mutations, domain postconditions, isolation and counterfactual tests |
+| Have family contracts and environment semantics reviewed by independent authors | DCP-003 | Open | Two attributable reviews with conflicts and scope recorded; authors cannot self-review |
+| Run a bounded excluded pilot with paired methods and complete failure accounting | DCP-004 | Open | Reproducible pilot receipts outside Git; source/runtime/method hashes and resource measurements |
+| Freeze and validate a paired-power receipt from eligible pilot data | DCP-002 | Open | Power artifact reconciles to pilot inventory and declared primary outcome |
+| Obtain two external independent reviews of protocol, family set, methods and power | DCP-002 | Open | Verifiable review records; neither review authored by the implementation team |
+| Enable held-out assignments only after every preregistered gate passes | DCP-002 | Blocked | `tests/test_dynamic_control_protocol.py`; frozen digest and salt receipt |
+| Execute held-out matrix, validate receipts and analyze all outcomes | DCP-002 | Blocked | Full matched inventory, replay check, safety audit and prespecified uncertainty analysis |
+| Reconcile conclusions, app surfaces and manuscripts with actual results | DCP-002 | Blocked | Independent result review; no claim beyond measured evidence |
+
+## Validation record
+
+The focused family and protocol tests passed on the implementation branch (26 tests). Ruff, the preregistration guard, SDD guard, document-path guard, runner guard and content standards guard passed. The full source product gate exited successfully, including fresh-kernel execution of all 38 English and Spanish notebooks, research-artifact audits and the complete Python suite. The SDD guard and focused family/protocol tests were rerun after these feature-level design/task files were added. No pilot or confirmatory result is claimed by these checks.
