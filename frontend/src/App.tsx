@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useLayoutEffect } from 'react';
 import { Network } from 'lucide-react';
 import {
@@ -14,6 +14,7 @@ import { useCopy } from './i18n';
 import { methodology } from './data/methodology';
 import { implementation } from './data/implementation';
 import { experiments } from './data/experiments';
+import { legacyAppTarget } from './lib/legacyAppRoute';
 import Introduction from './pages/Introduction';
 const OperationsWorkbench = lazy(() => import('./pages/OperationsWorkbench'));
 const Science = lazy(() => import('./pages/Science'));
@@ -46,7 +47,7 @@ const config: ShellConfig = {
 };
 function RoutedApp() {
   const { t } = useCopy();
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     document.querySelector<HTMLElement>('.app-shell > main.page')?.scrollTo({
@@ -55,6 +56,7 @@ function RoutedApp() {
       behavior: 'instant',
     });
   }, [pathname]);
+  const legacyTarget = legacyAppTarget(search, hash);
   return (
     <CitationsProvider items={CITATIONS}>
       <AppShell config={config}>
@@ -66,7 +68,10 @@ function RoutedApp() {
           }
         >
           <Routes>
-            <Route path="/" element={<Landing />} />
+            <Route
+              path="/"
+              element={legacyTarget ? <Navigate replace to={legacyTarget} /> : <Landing />}
+            />
             <Route path="/app" element={<OperationsWorkbench />} />
             <Route path="/introduction" element={<Introduction />} />
             <Route path="/methodology" element={<Methodology />} />
