@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 PROTOCOL_PATH = ROOT / "docs" / "evaluation" / "preregistered-dynamic-control-v1.md"
 CONFIG_PATH = ROOT / "docs" / "evaluation" / "preregistration" / "dynamic-control-v1.json"
+POWER_RECEIPT_PATH = ROOT / "data" / "derived" / "dynamic-control-v1" / "power-calculation.json"
 SPLITS = ("train", "validation", "pilot", "confirmatory_test")
 CONDITIONS = {
     "M01",
@@ -111,11 +112,31 @@ def _validate_freeze(config: Mapping[str, Any], registry: list[dict[str, str]], 
         raise ValueError("method digest registry does not match its freeze digest")
     if not _valid_digest(freeze.get("power_calculation_sha256")):
         raise ValueError("sample-size calculation must be frozen before test generation")
+    try:
+        power_receipt = json.loads(POWER_RECEIPT_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError("persisted pilot power-calculation receipt is missing or malformed") from error
+    power_plan = power_receipt.get("plan") if isinstance(power_receipt, dict) else None
+    if (
+        not isinstance(power_plan, dict)
+        or power_receipt.get("sha256") != _canonical_digest(power_plan)
+        or power_receipt.get("sha256") != freeze.get("power_calculation_sha256")
+        or not _valid_digest(power_receipt.get("pilot_evidence_sha256"))
+        or power_receipt.get("pilot_evidence_sha256") != freeze.get("pilot_evidence_sha256")
+    ):
+        raise ValueError("freeze must match the persisted planner receipt and pilot evidence digest")
     if freeze.get("compositions_per_family") != freeze.get("power_calculated_compositions_per_family"):
         raise ValueError("sample size must equal the frozen power calculation")
     compositions = freeze.get("compositions_per_family")
     if type(compositions) is not int or compositions < 54 or compositions % 54:
         raise ValueError("frozen sample size must be a positive multiple of 54 per family")
+    confirmatory_families = sum(row["split"] == "confirmatory_test" for row in registry)
+    if (
+        power_plan.get("compositions_per_family") != compositions
+        or power_plan.get("heldout_families") != confirmatory_families
+        or power_plan.get("conditions") != len(CONDITIONS)
+    ):
+        raise ValueError("power receipt sample, heldout family count, or condition count differs from freeze")
     if (
         freeze.get("policy_fit_split") != "train"
         or freeze.get("policy_tuning_split") != "validation"
@@ -136,6 +157,19 @@ def _validate_freeze(config: Mapping[str, Any], registry: list[dict[str, str]], 
         or cache_gb > run_cap.get("max_external_cache_gb", -1)
     ):
         raise ValueError("estimated run resources are missing or exceed the preregistered cap")
+    planned_gpu = power_plan.get("estimated_gpu_hours")
+    planned_cap = power_plan.get("resource_cap_gpu_hours")
+    if (
+        type(planned_gpu) not in (int, float)
+        or not math.isfinite(planned_gpu)
+        or planned_gpu < 0
+        or type(planned_cap) not in (int, float)
+        or not math.isfinite(planned_cap)
+        or planned_cap > run_cap.get("max_gpu_hours", -1)
+        or planned_gpu > planned_cap
+        or power_plan.get("within_resource_cap") is not True
+    ):
+        raise ValueError("power receipt is missing a valid planning estimate within the registered GPU cap")
     reviewers = freeze.get("reviewers")
     author = freeze.get("author_id")
     if not isinstance(author, str) or not author or not isinstance(reviewers, list) or len(reviewers) < 2:
@@ -156,8 +190,9 @@ def _validate_freeze(config: Mapping[str, Any], registry: list[dict[str, str]], 
             or reviewer.get("family_registry_sha256") != expected_families
             or reviewer.get("method_registry_sha256") != freeze.get("method_registry_sha256")
             or reviewer.get("power_calculation_sha256") != freeze.get("power_calculation_sha256")
+            or reviewer.get("pilot_evidence_sha256") != freeze.get("pilot_evidence_sha256")
         ):
-            raise ValueError("reviewers must approve the exact frozen protocol, methods, families, and power calculation")
+            raise ValueError("reviewers must approve the exact frozen protocol, methods, families, pilot data, and power calculation")
         if not isinstance(reviewer.get("evidence_url"), str) or not reviewer["evidence_url"].startswith("https://"):
             raise ValueError("reviewer evidence must link to a recorded review")
         reviewer_ids.add(reviewer_id)
