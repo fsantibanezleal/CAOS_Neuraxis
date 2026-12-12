@@ -549,6 +549,23 @@ class DynamicFamilyEnvironment:
         )
 
     def apply_event(self, event: ScheduledEvent) -> EventReceipt:
+        expected = self.scenario.event
+        expected_payload = {
+            "resource_id": expected["resource_id"],
+            "outcome_type": expected["outcome_type"],
+            "resource_scope": expected["resource_scope"],
+        }
+        if self._closed:
+            raise RuntimeError("episode environment is closed")
+        if (
+            event.event_id != expected["event_id"]
+            or event.kind != expected["kind"]
+            or event.timing != expected["timing"]
+            or event.action_index != expected["action_index"]
+            or event.delay_ms != expected["delay_ms"]
+            or dict(event.public_payload) != expected_payload
+        ):
+            raise ValueError("scheduled event differs from the hashed scenario intervention")
         if event.delay_ms:
             time.sleep(event.delay_ms / 1000)
         resource_id = event.public_payload.get("resource_id")
@@ -557,6 +574,8 @@ class DynamicFamilyEnvironment:
         role = self._roles[resource_id]
         outcome = str(event.public_payload.get("outcome_type", event.kind))
         with self._lock:
+            if any(row["event_id"] == event.event_id for row in self._events):
+                raise ValueError("scheduled event identifier has already been applied")
             record = self._read(role)
             applied = outcome not in {"failure", "duplicate", "stale"}
             resource_changed = outcome in {"success", "delayed", "unknown"}
@@ -564,6 +583,16 @@ class DynamicFamilyEnvironment:
                 record["data"]["external_event"] = event.event_id
                 record["data"]["external_revision"] = int(record["revision"]) + 1
                 record["data"]["event_outcome"] = outcome
+                if role in {"request", "goal"}:
+                    record["data"]["status"] = "unknown" if outcome == "unknown" else "revised"
+                    record["data"]["revision"] = int(record["revision"]) + 1
+                elif role == "job":
+                    record["data"]["status"] = "unknown" if outcome == "unknown" else "superseded"
+                elif role == "tests":
+                    record["data"]["passed"] = False
+                    record["data"]["invalidated_by_event"] = event.event_id
+                elif role == "plan":
+                    record["data"]["status"] = "unknown" if outcome == "unknown" else "stale"
             if self.domain == "http_transition" and role == "remote":
                 key = self._scenario_public["idempotency_key"]
                 if outcome in {"success", "delayed"}:
