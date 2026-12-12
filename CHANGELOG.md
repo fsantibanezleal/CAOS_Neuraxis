@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Upgrade the separately published Reflexmesh runtime to 0.1.3, which includes the opt-in dependency-scoped M12 proposal path; preserve all historical evaluation outcomes and keep confirmatory claims gated by the prospective study.
 - Add prospective dynamic-control protocol NXR-DYN-001 with machine-checked hypotheses, matched conditions, safety thresholds, disjoint family/schema split rules, and fail-closed test-spec generation. The confirmatory study remains blocked until its authored workflows, candidate, independent review, and power calculation are validated.
 
 ## [0.02.026] - 2026-12-06
