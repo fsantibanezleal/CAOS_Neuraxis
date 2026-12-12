@@ -22,4 +22,5 @@
 - `tests/test_dynamic_environments.py`: focused outcomes cover eight native Runtime task paths, unsafe counterfactuals, permission revocation, file and loopback HTTP event outcomes, policy-oracle separation, scenario tampering, and matched replays.
 - `tests/test_dynamic_families.py` and `tests/test_dynamic_control_protocol.py`: pass with pilot specs now requiring a 256-bit external key.
 - Ruff, SDD/preregistration/runner guards and `git diff --check`: pass for the current implementation files.
+- Full `scripts/check_product_gates.py --scope source` passed on commit `52a8b36`, including repository-wide content/contract checks, fresh-kernel execution of all 38 bilingual notebooks, artifact audits, and the complete Python suite. This evidence does not close the planned environment gates or authorize pilot/confirmatory claims.
 - These are local engineering checks only. There are no pilot receipts, no power receipt, no independent external reviews, and no held-out result.
