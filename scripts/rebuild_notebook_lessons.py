@@ -2532,19 +2532,19 @@ def enrich_figure_explanations(root: Path) -> int:
                 next_index = i + 1
                 if next_index < len(nb["cells"]) and nb["cells"][next_index].get("cell_type") == "markdown":
                     following = source_of(nb["cells"][next_index]).strip()
-                    # Replace the old cross-topic boilerplate interpretation instead of
-                    # leaving it beside the new topic-specific reading. These sentences
-                    # used to recur across unrelated families that shared a case id.
-                    if lang == "en":
-                        following = re.sub(
-                            r"\s*For chart \d+ in lesson level \d+.*?control improvement\.",
-                            "", following, flags=re.I | re.S,
-                        )
-                    else:
-                        following = re.sub(
-                            r"\s*Para el gráfico \d+ de nivel \d+.*?mejora del control\.",
-                            "", following, flags=re.I | re.S,
-                        )
+                    # The topic-specific interpretation is a complete paragraph.
+                    # Remove previous generated paragraphs before appending the new
+                    # one, so repeated lesson rebuilds are byte-stable and do not
+                    # duplicate captions. Older releases also emitted a generic
+                    # second sentence; discard that paragraph when it stands alone.
+                    generated_prefixes = (
+                        ("Chart ", "For chart ") if lang == "en"
+                        else ("El gráfico ", "Para el gráfico ")
+                    )
+                    following = "\n\n".join(
+                        paragraph for paragraph in re.split(r"\n\s*\n", following)
+                        if not paragraph.lstrip().startswith(generated_prefixes)
+                    ).strip()
                     words = re.findall(r"\b[\w'-]+\b", following, flags=re.UNICODE)
                     # Always write the contextual interpretation after the plot so a
                     # sufficiently long but generic inherited caption cannot bypass it.
