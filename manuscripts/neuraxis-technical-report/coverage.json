@@ -39,6 +39,7 @@
     "benchmark-adequacy": "sec:contract-benchmark_adequacy",
     "core-experiment-lineage": "sec:contract-core_experiment_lineage",
     "research-report": "sec:contract-research_report",
+    "dynamic-episode-evidence": "sec:contract-dynamic_episode_evidence",
     "event-response-audit": "sec:contract-event_response_audit",
     "event-response-index": "sec:contract-event_response_index"
   },
