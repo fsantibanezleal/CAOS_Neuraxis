@@ -23,7 +23,8 @@ def test_producer_boundaries_exist(rows: list[dict[str, str]]) -> None:
     for row in rows:
         producer = row["producer"]
         if producer.startswith("external:"):
-            assert "reflexmesh==0.1.2" in producer
+            runtime_pin = (ROOT / "requirements.txt").read_text(encoding="utf-8").strip()
+            assert producer == "external:" + runtime_pin
             continue
         paths = referenced_paths(producer)
         assert paths, row["id"]
