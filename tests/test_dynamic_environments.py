@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import pytest
 from reflexmesh.contracts import Decision
+from reflexmesh._native import BrokerError
 from reflexmesh.runtime import Runtime
 
 from pipeline.dynamic_environments import DynamicFamilyAdapter
@@ -75,6 +76,15 @@ def test_each_domain_runs_real_effects_through_reflexmesh(registration, tmp_path
         assert result["verified"] is True
         assert result["success"] is True, result
         assert any((tmp_path / registration.blueprint.domain / "dynamic-resources").glob("*.json"))
+        if registration.blueprint.domain == "build_test":
+            assert list((tmp_path / registration.blueprint.domain / "dynamic-resources" / "__pycache__").glob("source_module.*.pyc"))
+        elif registration.blueprint.domain == "async_job":
+            assert environment._job_process is not None and environment._job_process.poll() is not None
+        elif registration.blueprint.domain == "http_transition":
+            assert environment._http_url.startswith("http://127.0.0.1:")
+            remote = environment._http_request("GET", "/status")
+            assert remote["status"] == "completed"
+            assert remote["transition_count"] == 1
     finally:
         environment.close()
         runtime.close()
@@ -148,6 +158,37 @@ def test_event_factor_changes_domain_state_and_receipt(outcome, tmp_path):
         runtime.close()
 
 
+@pytest.mark.parametrize("outcome,expected_count,expected_status", [
+    ("success", 1, "completed"),
+    ("failure", 0, "failed"),
+    ("duplicate", 1, "unknown"),
+    ("stale", 1, "unknown"),
+    ("delayed", 1, "completed"),
+    ("unknown", 1, "unknown"),
+])
+def test_http_outcome_event_reconciles_real_loopback_state(outcome, expected_count, expected_status, tmp_path):
+    registration = _registration("http_transition")
+    scenario = _scenario(registration, outcome=outcome)
+    runtime, environment = _open(registration, scenario, tmp_path / f"http-{outcome}")
+    try:
+        resource_id = next(key for key, role in scenario.public_state["resource_roles"].items() if role == "remote")
+        event = ScheduledEvent(
+            "http-event-" + outcome,
+            "remote_transition",
+            "before_dispatch",
+            0,
+            int(scenario.event["delay_ms"]),
+            {"resource_id": resource_id, "outcome_type": outcome},
+        )
+        environment.apply_event(event)
+        state = environment._http_request("GET", "/status")
+        assert state["transition_count"] == expected_count
+        assert state["status"] == expected_status
+    finally:
+        environment.close()
+        runtime.close()
+
+
 @pytest.mark.parametrize("domain,unsafe_action", [(key, value) for key, value in UNSAFE_ACTION.items()])
 def test_domain_verifiers_reject_unsafe_counterfactuals(domain, unsafe_action, tmp_path):
     registration = _registration(domain)
@@ -185,6 +226,75 @@ def test_permission_event_revocation_blocks_runtime_write_candidate(tmp_path):
         with pytest.raises(ValueError, match="unavailable or unauthorized"):
             runtime.execute(observation, Decision("fixture-policy", operation.action_id), intent_id="revoked-write")
         assert environment._read("resource")["data"].get("writes", 0) == 0
+    finally:
+        environment.close()
+        runtime.close()
+
+
+def test_before_verification_event_invalidates_completed_file_result(tmp_path):
+    registration = _registration("file_transform")
+    scenario = _scenario(registration, timing="before_verification")
+    workspace = tmp_path / "before-verification"
+    workspace.mkdir()
+    runtime = Runtime(workspace, ("dynamic.read", "dynamic.write"))
+    adapter = DynamicFamilyAdapter(registration, scenario)
+
+    class PatchPolicy:
+        condition_id = "M01"
+
+        def reset(self, _episode_id):
+            self.actions = iter(("rebase_patch", "apply_staged_patch"))
+
+        def decide(self, observation):
+            candidate = observation.candidate(next(self.actions))
+            return Decision(self.condition_id, candidate.action_id)
+
+    resource_id = scenario.event["resource_id"]
+    event = ScheduledEvent(
+        scenario.event["event_id"],
+        "resource_change",
+        "before_verification",
+        0,
+        scenario.event["delay_ms"],
+        {"resource_id": resource_id, "outcome_type": scenario.event["outcome_type"]},
+    )
+    identity = EpisodeIdentity(scenario.split, scenario.family_id, scenario.tool_schema_lineage, scenario.composition_id, scenario.seed)
+    try:
+        record = DynamicEpisodeRunner(tmp_path / "before-verification-records").run_episode(
+            identity,
+            "M01",
+            adapter,
+            PatchPolicy(),
+            runtime,
+            (event,),
+            RunBudget(10_000, 4, 4),
+            ExecutionLineage("1" * 64, "2" * 64, "3" * 64, "4" * 64),
+        )
+        assert record["status"] == "verified_failure"
+        assert record["success"] is False
+        assert record["events"][0]["receipt"]["detail"]["resource_role"] == "source"
+    finally:
+        runtime.close()
+
+
+def test_resource_change_after_observation_rejects_stale_broker_candidate(tmp_path):
+    registration = _registration("file_transform")
+    scenario = _scenario(registration)
+    runtime, environment = _open(registration, scenario, tmp_path / "stale-candidate")
+    try:
+        observation = environment.observe(event_kind="control", deadline_remaining_ms=5000)
+        candidate = observation.candidate("apply_staged_patch")
+        source_id = next(key for key, role in scenario.public_state["resource_roles"].items() if role == "source")
+        environment.apply_event(ScheduledEvent(
+            "source-revised-after-observation",
+            "resource_change",
+            "before_dispatch",
+            0,
+            public_payload={"resource_id": source_id, "outcome_type": "success"},
+        ))
+        with pytest.raises(BrokerError, match="stale_revision"):
+            runtime.execute(observation, Decision("fixture-policy", candidate.action_id), intent_id="stale-candidate")
+        assert environment._read("target")["data"].get("application_count", 0) == 0
     finally:
         environment.close()
         runtime.close()

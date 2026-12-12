@@ -1,1 +1,1 @@
-dynamic-family-environments: Planned feature contract is reviewed before effectful environment implementation; its named gates are intentionally pending and must pass before NXR-DYN-001 pilot execution.
+dynamic-family-environments: Planned feature remains open while domain-wide event timing, resource races, matched-method coverage and independent family validation are expanded beyond the current engineering fixtures; this work must converge before NXR-DYN-001 pilot execution.
