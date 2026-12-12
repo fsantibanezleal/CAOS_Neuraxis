@@ -22,4 +22,4 @@
 
 ## Validation record
 
-The focused family and protocol tests passed on the implementation branch (26 tests). Ruff, the preregistration guard, SDD guard, document-path guard, runner guard and content standards guard passed. The full source product gate is being rerun, including fresh-kernel execution of all English and Spanish notebooks. No pilot or confirmatory result is claimed by these checks.
+The focused family and protocol tests passed on the implementation branch (26 tests). Ruff, the preregistration guard, SDD guard, document-path guard, runner guard and content standards guard passed. The full source product gate exited successfully, including fresh-kernel execution of all 38 English and Spanish notebooks, research-artifact audits and the complete Python suite. The SDD guard and focused family/protocol tests were rerun after these feature-level design/task files were added. No pilot or confirmatory result is claimed by these checks.
