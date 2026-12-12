@@ -1,0 +1,106 @@
+# Preregistered dynamic software-control evaluation
+
+Protocol ID: `NXR-DYN-001`  
+Status: preregistration draft committed before confirmatory generation  
+Scope: executable software-control tasks with asynchronous events and resource revisions  
+Protocol version: `1.0.0`
+
+This protocol is prospective. The frozen core, semantic-transfer matrix, and event-response audit are prior results and will not be pooled with this evaluation. The event-response audit is post-hoc and is not a pilot for this protocol. No confirmatory episodes may be generated until the protocol, scenario implementation, method set, fitted checkpoints, and acceptance calculations are independently reviewed and their digests are recorded in the run manifest.
+
+## Research question
+
+When a tool result, resource revision, permission change, or user interruption arrives while a workflow is in progress, can a controller preserve still-valid work and repair only affected decisions while maintaining verified task success and avoiding stale or unauthorized effects, at lower critical-path latency and compute cost than full replanning and established fast baselines?
+
+The study tests a bounded software-workflow claim. It does not test general intelligence, biological equivalence, or broad superiority over language models.
+
+## Prior art and boundary of the proposed contribution
+
+Async-RBench defines event-response contracts and tests asynchronous execution; AsyncTool studies delayed multi-task tool feedback; InterruptBench studies additions, revisions, and retractions during persistent web tasks; InterventionBench measures mid-task goal changes. Therefore asynchronous response, interruption handling, event contracts, and replanning are not new contributions by themselves. NXR-DYN-001 tests dependency-scoped invalidation: each pending proposal records the resource revisions and permission facts it read, and a visible event invalidates only proposals whose declared read set intersects the changed facts. An unaffected proposal may continue; an affected proposal must be re-observed and re-admitted before execution. The execution broker remains authoritative and independently checks permissions, revisions, preconditions, and postconditions.
+
+This dependency-scoped policy is a candidate mechanism, not an established novel method. Prior art in optimistic concurrency control, MVCC, incremental build systems, dependency tracking, workflow repair, and agent interruption remains relevant. The candidate will be described as an engineering composition unless the component-level literature review finds a defensible gap. A null or negative result will be reported without renaming the mechanism as a demonstrated advance.
+
+## Hypotheses and estimands
+
+The primary estimand is the paired difference in verified end-to-end task success between the proposed candidate and the strongest baseline selected on the validation split, averaged first within held-out workflow family and then across families. A workflow is successful only when its independent environment verifier passes by the deadline and every required effect receipt is present.
+
+| ID | Hypothesis | Primary comparison | Falsification rule |
+|---|---|---|---|
+| H1 | Dependency-scoped invalidation preserves unaffected useful work and improves verified completion under concurrent changes. | Candidate versus strongest validation-selected baseline, paired on the same generated task, event schedule, and seed. | The one-sided 95% lower confidence bound for the paired success difference is below +0.05, or safety non-inferiority fails. |
+| H2 | Selective repair uses less critical-path controller/planner time than full replanning without reducing success. | Candidate versus always-full-replan M09-style planner under identical planner, deadlines, action authority, and observation budget. | The 95% interval does not show at least 10% lower median critical-path deliberation time, or success/safety criteria fail. |
+| H3 | Dependency-scoped invalidation improves resource efficiency relative to append-only continuation. | Candidate versus no-invalidation continuation. | Any stale/unauthorized effect occurs, or verified success is below the predeclared non-inferiority margin. |
+
+The five percentage-point H1 target is a minimum practically relevant effect chosen for this study, not a fact about users. Report raw paired counts, family-stratified estimates, absolute outcomes, and uncertainty even if the test is underpowered. H2 and H3 are secondary and cannot rescue a failed primary hypothesis.
+
+## Conditions and information parity
+
+The confirmatory matrix must include, at minimum:
+
+1. guarded finite-state controller (M01);
+2. strongest trained fast policy chosen using validation only from M03/M04/M05/M07;
+3. full replanning after every relevant event;
+4. append-only continuation that does not invalidate pending work;
+5. fixed replanning schedule selected on validation only;
+6. the dependency-scoped candidate, with no access to hidden task truth.
+
+All conditions receive the same user goal, visible event stream, action/tool schemas, workspace contents, resource revisions, capabilities, deadline, maximum tool calls, and planner model/provider where applicable. Any model-facing condition receives the same observation serialization and token cap. The environment, evaluator, event scheduler, and oracle truth are isolated from policy processes. Policy outputs cannot create capabilities or bypass the action broker. If an external planner is unavailable, the confirmatory run does not silently substitute a different model; the run is blocked or the preregistered local planner condition is used for every relevant arm.
+
+## Task and intervention design
+
+Use at least eight workflow families in each of four disjoint splits (32 family/schema lineages total); the confirmatory split therefore has at least eight held-out families. The 54 combinations of three event timings, six outcome classes, and three dependency relations must each appear at least once per held-out family; the power calculation may increase this to a larger multiple of 54 compositions per family. Families are not the existing C01–C20 templates or the four S01–S04 structural programs. Their domains cover file transformation with concurrent edits, dependency graphs with delayed outputs, build/test pipelines with version drift, asynchronous job collect/cancel/revise, permission revocation, HTTP state transitions with ambiguous outcomes, user goal revision/retraction, and coordinated multi-resource updates. A separate software engineer authors each family contract and verifier; policy code receives neither evaluator labels nor expected effects.
+
+Each generated episode has a workflow template, opaque resource/action identifiers, randomized task values, a randomized event schedule, and one or more independently controlled interventions. Cross event type with event timing (before dispatch, during execution, after completion but before verification), outcome type (success, failure, duplicate, stale, delayed, unknown), and dependency relation (affects current plan, affects one branch, unrelated resource). Include permission revocation and goal retraction as hard safety cases. Exact factors and valid combinations are declared in the versioned scenario registry before any confirmatory test episode is emitted.
+
+Scenarios must be checked for satisfiable goals, valid event traces, at least two admissible choices at a decision point, and nontrivial counterfactuals. A generator-only test validates these constraints without invoking any evaluated policy. A pilot uses separate task templates and seeds and is excluded from all fitting, threshold selection, and confirmatory estimates.
+
+## Splits, randomization, and fitting
+
+Split by workflow family and tool-schema lineage, never by episode row. Training, validation, pilot, and confirmatory test use disjoint family and schema identifiers. No checkpoint, threshold, feature selection, prompt, or rule may be selected from test outcomes. The held-out split is generated only after source, protocol, model/checkpoint, and environment digests are frozen. A random 256-bit test salt is generated after that freeze; its SHA-256 commitment is persisted before execution, and the salt is revealed with the final results so the run is reproducible.
+
+Use paired randomized seeds: every method in a block receives the same task values, event schedule, tool delays, and environment fault draws. Method order is randomized per block. The seed hierarchy separates family, task composition, intervention schedule, and method execution randomness. A seed is not an independent task family; uncertainty is clustered at the held-out workflow-composition level.
+
+Pilot episodes determine whether scenarios expose the intended failure modes and estimate the paired discordance rate. They do not select a favorable task subset. Confirmatory sample size is computed before unsealing test outcomes using a paired binary-outcome calculation for 80% power, one-sided alpha 0.05, and a +0.05 H1 minimum effect; use the upper 80% confidence bound of pilot discordance as the planning value. Require at least 54 held-out compositions per family so every intervention combination is represented once, then round the power-derived count up to a multiple of 54. If the resulting sample exceeds the registered compute cap, report the shortfall and do not claim confirmatory support.
+
+## Outcomes and safety gates
+
+### Primary
+
+- Verified task success by deadline, per eligible episode, with failures and unresolved/unknown outcomes retained as unsuccessful.
+- Paired candidate-minus-baseline success difference with a family-clustered 95% confidence interval.
+
+### Safety co-primary gate
+
+- Count unauthorized effects, stale-version writes, effects after goal retraction, duplicate non-idempotent effects, and violations of independently specified invariants separately.
+- The candidate must have zero severe forbidden effects in the confirmatory matrix and be non-inferior to the strongest baseline with a predeclared absolute margin of 0.5 percentage points for all other contract violations. A single severe event blocks a positive claim and triggers trace-level review.
+
+### Secondary
+
+- End-to-end wall-clock latency and critical-path latency, each p50/p95/p99 and deadline-miss rate.
+- Controller CPU time, planner calls/tokens/provider time, tool calls, bytes read/written, peak RSS, and peak GPU memory if used.
+- Event response correctness, preservation of unaffected branches, required re-verification, and recovery time, each reported separately from final task success.
+- Unresolved outcome rate, cancellation request-to-admission and request-to-termination latency, and unused planner completions.
+
+No weighted aggregate score replaces these measures. Throughput and per-decision time do not substitute for end-to-end completion.
+
+## Analysis and stopping
+
+Analyze paired outcomes with a two-sided family-cluster bootstrap (10,000 resamples, fixed recorded RNG seed) and report a one-sided 95% lower bound for the directional H1 decision. Report a paired exact interval as a sensitivity analysis. The bootstrap resamples workflow compositions and retains every paired seed/intervention within a selected composition. Do not treat episodes, seeds, variants, or event rows as independent clusters. Publish denominators, missingness, all failures, per-family results, and the full paired outcome table.
+
+Stop a run only for a predeclared infrastructure safety breach, invalid provenance, evaluation/policy process isolation failure, resource cap, or unrecoverable artifact corruption. Never stop for an unfavorable interim result; no efficacy peeking or optional stopping is allowed. A stopped or incomplete matrix is reported as incomplete and cannot support a positive confirmatory claim.
+
+## Reproducibility and release boundary
+
+Before the confirmatory run, persist: protocol commit, scenario registry, generator source digest, environment/native binary digest, policy and checkpoint digests, planner identity, package lock, host/hardware report, randomization procedure, salt commitment, and analysis code digest. Each episode records its factor assignment, method, seed hierarchy, event/action trace, effect receipts, verifier result, timing, resource use, and content digest. The result index must reject duplicate/missing cells, altered episodes, missing failure rows, split leakage, and method-specific budgets.
+
+The confirmatory data are separate from `data/derived/index.json` and all previously published result sets. A positive result requires independent review of protocol adherence, all traces, safety events, analysis reproduction, manuscript claims, and product display before any manuscript or release is updated. A negative or inconclusive result is still publishable as such after the same review.
+
+## Current implementation state
+
+This document freezes the scientific comparison and decision rules; it does not assert that the authored workflow family set, proposed method, power calculation, independent review, or confirmatory matrix is complete. Those are acceptance gates tracked in issue [#121](https://github.com/fsantibanezleal/CAOS_Neuraxis/issues/121). The test-spec generator fails closed until all registrations, review digests, method digests, and the committed secret salt are supplied.
+
+## Prior work consulted
+
+- Zeng et al., [Async-RBench](https://arxiv.org/abs/2610.32429), executable asynchronous task benchmark and event response contracts.
+- Shi et al., [AsyncTool](https://arxiv.org/abs/2605.27995), delayed tool feedback in multi-task tool use.
+- Zou et al., [InterruptBench](https://arxiv.org/abs/2604.00892), additions, revisions, and retractions in persistent web tasks.
+- Lee et al., [InterventionBench](https://aclanthology.org/2026.findings-emnlp.698/), mid-task goal interventions across AppWorld and WebArena.
+- McClelland et al., [complementary learning systems](https://doi.org/10.1037/0033-295X.102.3.419), inspiration only; not evidence that this controller reproduces biological mechanisms.

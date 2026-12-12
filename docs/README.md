@@ -4,6 +4,8 @@ Use [matched investigations and fresh local execution](workbench/investigations.
 
 Read the [corrected scientific results](evaluation/corrected-results.md) for the full comparison and negative findings, and the [software design](design/SDD.md) for contracts and requirement gates.
 
+The prospective dynamic-control study is specified in [protocol NXR-DYN-001](evaluation/preregistered-dynamic-control-v1.md), with its machine-checked decision rules in [`dynamic-control-v1.json`](evaluation/preregistration/dynamic-control-v1.json). It remains blocked from confirmatory generation until its generator, methods, and source digests pass independent review.
+
 The [benchmark adequacy audit](evaluation/benchmark-adequacy.md) exposes the frozen core's state-machine ceiling and seed-invariant outcomes. The [event-response audit](evaluation/event-response-audit.md) scores action choice, event invariants and final goal verification separately across six frozen cases; the Benchmark page displays those source-bound counts apart from the core results.
 
 Use [operational tasks](workbench/operations.md) for the default real-file workflows and [the rebuild research](research/06-operational-rebuild.md) for their evidence boundaries.

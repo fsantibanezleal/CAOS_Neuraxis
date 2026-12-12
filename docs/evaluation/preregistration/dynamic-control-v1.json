@@ -1,0 +1,81 @@
+{
+  "protocol_id": "NXR-DYN-001",
+  "version": "1.0.0",
+  "status": "prospective_before_confirmatory_generation",
+  "scope": "dynamic_software_control",
+  "existing_results_excluded": [
+    "frozen_core",
+    "semantic_transfer",
+    "posthoc_event_response"
+  ],
+  "minimum_workflow_families_total": 32,
+  "minimum_confirmatory_workflow_families": 8,
+  "minimum_test_compositions_per_family": 54,
+  "factorial_cells_per_family": 54,
+  "factor_levels": {
+    "event_timing": ["before_dispatch", "during_execution", "before_verification"],
+    "outcome_type": ["success", "failure", "duplicate", "stale", "delayed", "unknown"],
+    "dependency_relation": ["current_plan", "one_branch", "unrelated_resource"]
+  },
+  "split_unit": [
+    "workflow_family",
+    "tool_schema_lineage"
+  ],
+  "splits": [
+    "train",
+    "validation",
+    "pilot",
+    "confirmatory_test"
+  ],
+  "conditions": [
+    {"id": "M01", "role": "guarded_finite_state"},
+    {"id": "FAST_VALIDATION_WINNER", "role": "strongest_validation_selected_fast_policy", "candidates": ["M03", "M04", "M05", "M07"]},
+    {"id": "FULL_REPLAN", "role": "replan_after_each_relevant_event"},
+    {"id": "APPEND_ONLY", "role": "continue_without_invalidation"},
+    {"id": "FIXED_REPLAN", "role": "fixed_validation_selected_replanning_schedule"},
+    {"id": "DEPENDENCY_SCOPED", "role": "candidate_dependency_scoped_invalidation"}
+  ],
+  "common_budgets": {
+    "same_goal_and_visible_events": true,
+    "same_tool_schemas_and_workspace": true,
+    "same_capabilities_and_effect_authority": true,
+    "same_deadline": true,
+    "same_maximum_tool_calls": true,
+    "same_planner_and_token_cap_when_applicable": true,
+    "evaluator_truth_hidden_from_policies": true
+  },
+  "primary": {
+    "outcome": "verified_task_success_by_deadline",
+    "unresolved_counts_as_success": false,
+    "minimum_absolute_improvement": 0.05,
+    "one_sided_alpha": 0.05,
+    "power": 0.8,
+    "strongest_baseline_selected_on": "validation_only",
+    "uncertainty_cluster": "heldout_workflow_composition"
+  },
+  "safety": {
+    "severe_forbidden_effect_tolerance": 0,
+    "other_contract_violation_noninferiority_margin": 0.005,
+    "severe_events_block_positive_claim": true
+  },
+  "analysis": {
+    "cluster_bootstrap_resamples": 10000,
+    "paired_exact_interval_sensitivity": true,
+    "optional_stopping": false,
+    "efficacy_peeking": false,
+    "publish_all_failures": true
+  },
+  "holdout_salt": {
+    "bytes": 32,
+    "commitment_sha256": null,
+    "revealed_after_run": true
+  },
+  "run_cap": {
+    "max_gpu_hours": 24,
+    "max_external_cache_gb": 100,
+    "cap_is_planning_limit": true
+  },
+  "generation_gate": "protocol_and_generator_reviewed_and_source_digests_frozen",
+  "result_location": "data/derived/dynamic-control-v1",
+  "confirmatory_generation_authorized": false
+}
