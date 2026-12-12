@@ -163,7 +163,7 @@ def _policy_worker(connection, factory_ref: str, factory_kwargs: dict[str, Any])
         if not separator or not module_name or not attribute:
             raise ValueError("policy factory must use module:callable syntax")
         factory = getattr(importlib.import_module(module_name), attribute)
-        policy = factory(**factory_kwargs)
+        policy = None
         while True:
             request = connection.recv()
             command = request.get("command")
@@ -171,9 +171,12 @@ def _policy_worker(connection, factory_ref: str, factory_kwargs: dict[str, Any])
                 connection.send({"ok": True})
                 break
             if command == "reset":
+                policy = factory(**factory_kwargs)
                 policy.reset(request["episode_id"])
                 connection.send({"ok": True})
             elif command == "decide":
+                if policy is None:
+                    raise RuntimeError("policy worker must receive reset before decide")
                 observation = Observation.from_dict(request["observation"])
                 decision = policy.decide(observation)
                 if not isinstance(decision, Decision):
@@ -201,7 +204,15 @@ class ProcessPolicyAdapter:
     untrusted policy code.
     """
 
-    def __init__(self, condition_id: str, factory_ref: str, *, factory_kwargs: Mapping[str, Any] | None = None, timeout_ms: int = 30_000):
+    def __init__(
+        self,
+        condition_id: str,
+        factory_ref: str,
+        *,
+        factory_kwargs: Mapping[str, Any] | None = None,
+        timeout_ms: int = 30_000,
+        reuse_worker: bool = False,
+    ):
         _safe_identifier(condition_id, "condition_id")
         if type(timeout_ms) is not int or timeout_ms <= 0:
             raise ValueError("policy worker timeout must be a positive integer")
@@ -212,20 +223,27 @@ class ProcessPolicyAdapter:
         self.factory_kwargs = dict(factory_kwargs or {})
         canonical_json(self.factory_kwargs)
         self.timeout_ms = timeout_ms
+        self.reuse_worker = reuse_worker
         self._process = None
         self._connection = None
         self.peak_worker_rss_bytes: int | None = None
 
     def reset(self, episode_id: str) -> None:
-        self.close()
-        context = multiprocessing.get_context("spawn")
-        parent, child = context.Pipe(duplex=True)
-        self._process = context.Process(target=_policy_worker, args=(child, self.factory_ref, self.factory_kwargs), daemon=True)
-        self._process.start()
-        child.close()
-        self._connection = parent
+        if not self.reuse_worker or self._process is None or not self._process.is_alive():
+            self.close()
+            context = multiprocessing.get_context("spawn")
+            parent, child = context.Pipe(duplex=True)
+            self._process = context.Process(target=_policy_worker, args=(child, self.factory_ref, self.factory_kwargs), daemon=True)
+            self._process.start()
+            child.close()
+            self._connection = parent
         self._request({"command": "reset", "episode_id": episode_id}, self.timeout_ms)
         self._sample_worker_memory()
+
+    def end_episode(self) -> None:
+        """Close one-shot workers while retaining explicitly reusable processes."""
+        if not self.reuse_worker:
+            self.close()
 
     def decide(self, observation: Observation) -> Decision:
         if self._connection is None:
@@ -404,53 +422,83 @@ def _receipt_json(receipt: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _peak_rss_bytes() -> int | None:
-    if os.name == "nt" or resource is None:
-        # resource is not available on Windows builds; no estimate is reported.
+    if os.name == "nt":
+        return _process_peak_rss_bytes(os.getpid())
+    if resource is None:
         return None
     usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    return int(usage if usage > 10**9 else usage * 1024)
+    return int(usage if sys.platform == "darwin" else usage * 1024)
 
 
 def _child_peak_rss_bytes(process) -> int | None:
     """Read a spawned policy worker's peak resident set without adding a dependency."""
-    if process is None or process.pid is None:
+    if process is None:
+        return None
+    return _process_peak_rss_bytes(process.pid)
+
+
+def _process_peak_rss_bytes(pid: int | None) -> int | None:
+    if pid is None:
         return None
     if os.name == "nt":
-        class MemoryCounters(ctypes.Structure):
-            _fields_ = [
-                ("cb", ctypes.c_ulong), ("PageFaultCount", ctypes.c_ulong),
-                ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
-                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t),
-            ]
-
-        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
-        kernel.OpenProcess.restype = ctypes.c_void_p
-        kernel.CloseHandle.argtypes = [ctypes.c_void_p]
-        kernel.CloseHandle.restype = ctypes.c_int
-        handle = kernel.OpenProcess(0x0400 | 0x0010, False, process.pid)
-        if not handle:
-            return None
-        counters = MemoryCounters()
-        counters.cb = ctypes.sizeof(counters)
-        try:
-            psapi = ctypes.WinDLL("psapi", use_last_error=True)
-            psapi.GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(MemoryCounters), ctypes.c_ulong]
-            psapi.GetProcessMemoryInfo.restype = ctypes.c_int
-            ok = psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb)
-            return int(counters.PeakWorkingSetSize) if ok else None
-        finally:
-            kernel.CloseHandle(handle)
+        memory = _windows_process_memory_bytes(pid)
+        return memory[1] if memory else None
     if sys.platform.startswith("linux"):
         try:
-            for line in Path(f"/proc/{process.pid}/status").read_text(encoding="ascii").splitlines():
+            for line in Path(f"/proc/{pid}/status").read_text(encoding="ascii").splitlines():
                 if line.startswith("VmHWM:"):
                     return int(line.split()[1]) * 1024
         except (OSError, ValueError, IndexError):
             return None
     return None
+
+
+def _process_current_rss_bytes(pid: int | None) -> int | None:
+    """Read current resident memory for sampled process-tree measurements."""
+    if pid is None:
+        return None
+    if os.name == "nt":
+        memory = _windows_process_memory_bytes(pid)
+        return memory[0] if memory else None
+    if sys.platform.startswith("linux"):
+        try:
+            for line in Path(f"/proc/{pid}/status").read_text(encoding="ascii").splitlines():
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) * 1024
+        except (OSError, ValueError, IndexError):
+            return None
+    return None
+
+
+def _windows_process_memory_bytes(pid: int) -> tuple[int, int] | None:
+    class MemoryCounters(ctypes.Structure):
+        _fields_ = [
+            ("cb", ctypes.c_ulong), ("PageFaultCount", ctypes.c_ulong),
+            ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    kernel.CloseHandle.restype = ctypes.c_int
+    handle = kernel.OpenProcess(0x0400 | 0x0010, False, pid)
+    if not handle:
+        return None
+    counters = MemoryCounters()
+    counters.cb = ctypes.sizeof(counters)
+    try:
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
+        psapi.GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(MemoryCounters), ctypes.c_ulong]
+        psapi.GetProcessMemoryInfo.restype = ctypes.c_int
+        if not psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+            return None
+        return int(counters.WorkingSetSize), int(counters.PeakWorkingSetSize)
+    finally:
+        kernel.CloseHandle(handle)
 
 
 class DynamicEpisodeRunner:
@@ -647,10 +695,12 @@ class DynamicEpisodeRunner:
                 except Exception as error:
                     failure = {"phase": "close", "type": type(error).__name__, "message": str(error)[:1000]}
                     status = "close_error"
+            end_episode = getattr(policy, "end_episode", None)
             close_policy = getattr(policy, "close", None)
-            if callable(close_policy):
+            finish_policy_episode = end_episode if callable(end_episode) else close_policy
+            if callable(finish_policy_episode):
                 try:
-                    close_policy()
+                    finish_policy_episode()
                 except Exception as error:
                     failure = {"phase": "policy_close", "type": type(error).__name__, "message": str(error)[:1000]}
                     status = "policy_close_error"

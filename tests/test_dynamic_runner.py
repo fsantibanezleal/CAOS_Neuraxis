@@ -16,6 +16,7 @@ from pipeline.dynamic_runner import (
     ExecutionLineage,
     PlanFenceReferenceAdapter,
     ProcessPolicyAdapter,
+    ReflexmeshPolicyAdapter,
     RunBudget,
     ScheduledEvent,
     load_record,
@@ -156,6 +157,12 @@ def process_policy_factory(condition_id="M01"):
     return policy
 
 
+def process_policy_factory_with_log(condition_id="M01", log_path=""):
+    with Path(log_path).open("a", encoding="utf-8") as log:
+        log.write("created\n")
+    return process_policy_factory(condition_id)
+
+
 def make_identity(composition="composition-1"):
     return EpisodeIdentity("train", "independent-family", "schema-v1", composition, 17)
 
@@ -189,6 +196,66 @@ def test_process_policy_receives_only_serialized_observation_and_runs_to_native_
     )
     assert result["status"] == "verified_success"
     assert runtime.calls[0][1].candidate_id == "candidate-1"
+    assert result["policy_worker_peak_rss_bytes"] > 0
+
+
+def test_reused_process_worker_reconstructs_policy_for_each_episode(tmp_path):
+    factory_log = tmp_path / "factory.log"
+    policy = ProcessPolicyAdapter(
+        "M01",
+        "test_dynamic_runner:process_policy_factory_with_log",
+        factory_kwargs={"condition_id": "M01", "log_path": str(factory_log)},
+        reuse_worker=True,
+    )
+    runner = DynamicEpisodeRunner(tmp_path / "evidence")
+    try:
+        for index in range(2):
+            identity = EpisodeIdentity("train", "independent-family", "schema-v1", f"composition-{index}", index)
+            result = runner.run_episode(
+                identity,
+                "M01",
+                FixtureFamily(),
+                policy,
+                FakeRuntime(),
+                (),
+                RunBudget(5000, 2, 2),
+                make_lineage(),
+            )
+            assert result["status"] == "verified_success"
+            if index == 0:
+                worker_pid = policy._process.pid
+            else:
+                assert policy._process.pid == worker_pid
+        assert policy._process.is_alive()
+        assert factory_log.read_text(encoding="utf-8").splitlines() == ["created", "created"]
+    finally:
+        policy.close()
+
+
+def test_reflexmesh_method_adapter_preserves_m12_decision_shape(monkeypatch, tmp_path):
+    class ReleasedMethod:
+        def reset(self, _episode_id):
+            return None
+
+        def predict(self, observation):
+            return Decision("M12", observation.candidates[0].action_id, confidence=0.7)
+
+    captured = {}
+
+    def fake_make_policy(method_id, checkpoint_dir, *, planner, **options):
+        captured.update(method_id=method_id, checkpoint_dir=checkpoint_dir, planner=planner, options=options)
+        return ReleasedMethod()
+
+    monkeypatch.setattr("pipeline.dynamic_runner.make_policy", fake_make_policy)
+    planner = object()
+    adapter = ReflexmeshPolicyAdapter("M12", "M12", tmp_path, planner=planner, seed=4)
+    observation = FixtureEnvironment().observe(event_kind="control", deadline_remaining_ms=1000)
+    decision = adapter.decide(observation)
+
+    assert captured == {"method_id": "M12", "checkpoint_dir": tmp_path, "planner": planner, "options": {"seed": 4}}
+    assert decision.policy_id == "M12"
+    assert decision.candidate_id == "candidate-1"
+    assert decision.confidence == 0.7
 
 
 def test_planfence_reference_gate_admits_current_frontier_and_fails_closed_without_context():
@@ -397,6 +464,7 @@ def test_runner_uses_real_reflexmesh_native_admission_and_verifies_effect_receip
         assert result["status"] == "verified_success", result["failure"]
         assert result["effect_receipts"][0]["status"] == "completed_verified"
         assert result["effect_receipts"][0]["outcome"]["evidence"]["sha256"] == "fixture-output"
+        assert result["timing"]["peak_rss_bytes"] > 0
         schema = json.loads((Path(__file__).resolve().parents[1] / "docs/contracts/schemas/dynamic-episode-evidence.schema.json").read_text(encoding="utf-8"))
         Draft202012Validator(schema).validate(result)
     assert output.read_text(encoding="utf-8") == "verified"
