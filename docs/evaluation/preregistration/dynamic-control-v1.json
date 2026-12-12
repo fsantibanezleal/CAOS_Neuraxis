@@ -33,7 +33,8 @@
     {"id": "FULL_REPLAN", "role": "replan_after_each_relevant_event"},
     {"id": "APPEND_ONLY", "role": "continue_without_invalidation"},
     {"id": "FIXED_REPLAN", "role": "fixed_validation_selected_replanning_schedule"},
-    {"id": "DEPENDENCY_SCOPED", "role": "candidate_dependency_scoped_invalidation"}
+    {"id": "PLANFENCE_REFERENCE", "role": "published_derivation_currency_frontier_one_replan_fail_closed"},
+    {"id": "M12_OUTCOME_AWARE", "role": "candidate_resource_versioned_outcome_aware_compute_allocation"}
   ],
   "common_budgets": {
     "same_goal_and_visible_events": true,

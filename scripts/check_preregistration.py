@@ -28,7 +28,15 @@ def validate(config: dict, protocol_text: str) -> list[str]:
     if set(config.get("split_unit", [])) != {"workflow_family", "tool_schema_lineage"}:
         errors.append("split unit must hold out workflow and schema lineage")
     conditions = {row.get("id"): row for row in config.get("conditions", [])}
-    required = {"M01", "FAST_VALIDATION_WINNER", "FULL_REPLAN", "APPEND_ONLY", "FIXED_REPLAN", "DEPENDENCY_SCOPED"}
+    required = {
+        "M01",
+        "FAST_VALIDATION_WINNER",
+        "FULL_REPLAN",
+        "APPEND_ONLY",
+        "FIXED_REPLAN",
+        "PLANFENCE_REFERENCE",
+        "M12_OUTCOME_AWARE",
+    }
     if set(conditions) != required:
         errors.append("required controller and ablation conditions are missing or duplicated")
     winner = conditions.get("FAST_VALIDATION_WINNER", {})

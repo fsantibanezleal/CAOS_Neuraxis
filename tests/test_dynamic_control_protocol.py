@@ -31,6 +31,7 @@ def write_power_receipt(path):
         pilot_pairs=120,
         pilot_discordant=50,
         heldout_families=8,
+        conditions=len(dynamic.CONDITIONS),
         gpu_hours_per_condition_episode=0.000001,
         gpu_hour_cap=24.0,
     )

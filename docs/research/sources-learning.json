@@ -674,5 +674,19 @@
       "InterruptBench evaluates addition, revision and retraction of user intent during stateful web navigation and measures both adaptation effectiveness and efficiency."
     ],
     "limitations": "Preprint about WebArena-Lite-derived web tasks; it does not establish behavior on local software effects or prove a general interruption solution."
+  },
+  {
+    "id": "L53",
+    "title": "Fresh Memory, Stale Plans: Derivation Currency in Distributed LLM-Agent Memory",
+    "year": 2026,
+    "url": "https://arxiv.org/abs/2609.03340",
+    "doi": "10.48550/arXiv.2609.03340",
+    "evidence_access": "official arXiv v2 full text inspected, including method, experiments, implementation assumptions, and appendices",
+    "verified_on": "2026-12-12",
+    "claims_supported": [
+      "PlanFence reconstructs action-specific derivation frontiers from exact parent links, checks owner heads, refreshes changed inputs, allows one replan, and blocks when validation is incomplete or repeatedly conflicts.",
+      "The paper reports 30/30 correct completions in its controlled five-agent live workflows and conditional coordination-cost advantages over per-update synchronization as update rate and dependency-scope conditions vary."
+    ],
+    "limitations": "The reported safety and systems-cost results are specific to three controlled workflow families and depend on exact parent links, complete application-declared scopes, benign authenticated owners, and retained ancestry. The validation is not atomic with the later external effect and does not establish general task-accuracy improvements. No upstream implementation was located during this review; a local reference arm must not be described as an upstream reproduction."
   }
 ]
