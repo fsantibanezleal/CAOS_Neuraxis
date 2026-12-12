@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 from reflexmesh.contracts import Decision
@@ -257,3 +258,11 @@ def test_confirmatory_scenario_cannot_open_environment(tmp_path):
     fake.split = "confirmatory_test"
     with pytest.raises(ValueError, match="confirmatory family environments remain locked"):
         DynamicFamilyAdapter(registration, fake)
+
+
+def test_tampered_scenario_is_rejected_before_environment_creation():
+    registration = _registration("file_transform")
+    scenario = _scenario(registration)
+    tampered = replace(scenario, public_goal="publish stale work")
+    with pytest.raises(ValueError, match="scenario payload hash"):
+        DynamicFamilyAdapter(registration, tampered)

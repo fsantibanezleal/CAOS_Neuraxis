@@ -20,7 +20,7 @@ from typing import Any, Mapping
 from reflexmesh.contracts import Observation
 from reflexmesh.runtime import EffectReceipt, Runtime, ToolSpec
 
-from .dynamic_families import FamilyRegistration, ScenarioSpec
+from .dynamic_families import FamilyRegistration, ScenarioSpec, validate_scenario
 from .dynamic_runner import EpisodeIdentity, EventReceipt, ScheduledEvent
 
 
@@ -45,6 +45,7 @@ class DynamicFamilyAdapter:
     def __init__(self, registration: FamilyRegistration, scenario: ScenarioSpec):
         if registration.split == "confirmatory_test" or scenario.split == "confirmatory_test":
             raise ValueError("confirmatory family environments remain locked")
+        validate_scenario(registration, scenario)
         if (registration.split, registration.family_id, registration.tool_schema_lineage) != (
             scenario.split,
             scenario.family_id,
@@ -105,7 +106,7 @@ class DynamicFamilyEnvironment:
                 "resource_id": logical_id,
                 "role": role,
                 "revision": revision,
-                "content_sha256": hashlib.sha256(f"{self.scenario.scenario_sha256}:{role}:{revision}".encode()).hexdigest(),
+                "content_sha256": hashlib.sha256(f"{self.scenario.composition_id}:{role}:{revision}".encode()).hexdigest(),
                 "data": {},
             }
             if role == "source":
@@ -433,15 +434,13 @@ class DynamicFamilyEnvironment:
                 record["data"]["external_event"] = event.event_id
                 record["data"]["external_revision"] = int(record["revision"]) + 1
                 record["data"]["event_outcome"] = outcome
-                self._write(role, record)
             if self.domain == "permission_change" and role == "scope" and outcome in {"success", "unknown", "delayed"}:
                 grants = list(record["data"].get("grants", []))
                 record["data"]["grants"] = [grant for grant in grants if grant != "write"]
-                _atomic_json(self._resource_paths[resource_id], record)
-                try:
-                    self.runtime.revoke("dynamic.write")
-                except Exception:
-                    pass
+            if outcome in {"success", "delayed", "unknown"}:
+                self._write(role, record)
+            if self.domain == "permission_change" and role == "scope" and outcome in {"success", "unknown", "delayed"}:
+                self.runtime.revoke("dynamic.write")
             self._event_sequence += 1
             receipt_revision = int(self._read(role)["revision"])
             self._events.append({"event_id": event.event_id, "kind": event.kind, "outcome": outcome, "resource_role": role, "applied": applied, "sequence": self._event_sequence, "revision": receipt_revision})

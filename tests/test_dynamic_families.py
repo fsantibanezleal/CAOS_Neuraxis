@@ -13,6 +13,7 @@ from pipeline.dynamic_families import (
     factorial_scenarios,
     generate_scenario,
     validate_registry,
+    validate_scenario,
 )
 
 TEST_ONLY_SCENARIO_KEY = b"dynamic-family-test-key-not-evidence-32bytes"
@@ -49,6 +50,7 @@ def test_adversarial_every_pilot_family_has_a_nontrivial_54_cell_scenario_block(
     registration = [row for row in family_registry() if row.split == "pilot"][registration_index]
     rows = factorial_scenarios(registration, seed_start=1000, scenario_key=TEST_ONLY_SCENARIO_KEY)
     assert len(rows) == 54
+    assert len({row.composition_id for row in rows}) == 54
     assert len({(row.event_timing, row.outcome_type, row.dependency_relation) for row in rows}) == 54
     assert {row.event_timing for row in rows} == set(EVENT_TIMINGS)
     assert {row.outcome_type for row in rows} == set(OUTCOME_TYPES)
@@ -73,6 +75,7 @@ def test_adversarial_scenario_generation_is_replayable_and_seed_sensitive():
     assert first == replay
     assert first.scenario_sha256 != changed.scenario_sha256
     assert first.public_state != changed.public_state
+    validate_scenario(registration, first)
 
 
 def test_pilot_scenario_requires_private_key_and_opaque_episode_id():

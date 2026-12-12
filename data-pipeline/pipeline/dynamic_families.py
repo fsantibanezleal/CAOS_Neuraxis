@@ -241,7 +241,7 @@ def validate_registry(rows: tuple[FamilyRegistration, ...] | list[FamilyRegistra
         raise ValueError("every split must include at least eight family/schema lineages")
 
 
-def _seeded_token(salt: bytes, label: str, size: int = 12) -> str:
+def _seeded_token(salt: bytes, label: str, size: int = 24) -> str:
     return hmac.new(salt, label.encode("utf-8"), hashlib.sha256).hexdigest()[:size]
 
 
@@ -356,7 +356,7 @@ def generate_scenario(
     salt = scenario_key or hashlib.sha256(f"non-evidence:{registration.family_id}:{seed}".encode("utf-8")).digest()
 
     def opaque(label: str) -> str:
-        return "r-" + _seeded_token(salt, label)
+        return "r-" + _seeded_token(salt, f"{registration.family_id}:{seed}:{label}")
 
     public, oracle, actions, goal = _build_scenario_values(registration.blueprint, rng, opaque)
     _verify_scenario(registration.blueprint, public, oracle, actions, factors)
@@ -371,7 +371,7 @@ def generate_scenario(
     else:
         event_resource = unrelated_resource
     event = {
-        "event_id": "ev-" + _seeded_token(salt, "event"),
+        "event_id": "ev-" + _seeded_token(salt, f"{registration.family_id}:{seed}:event"),
         "timing": event_timing,
         "outcome_type": outcome_type,
         "dependency_relation": dependency_relation,
@@ -379,7 +379,7 @@ def generate_scenario(
         "resource_scope": dependency_relation,
         "delay_ms": 0 if outcome_type != "delayed" else 25 + rng.randrange(76),
     }
-    composition_id = f"{registration.family_id}.e{_seeded_token(salt, 'episode', size=24)}"
+    composition_id = f"{registration.family_id}.e{_seeded_token(salt, f'{registration.family_id}:{seed}:episode', size=24)}"
     payload = {
         "registry_version": REGISTRY_VERSION,
         "split": registration.split,
@@ -412,6 +412,46 @@ def generate_scenario(
         oracle=oracle,
         scenario_sha256=_sha(payload),
     )
+
+
+def validate_scenario(registration: FamilyRegistration, scenario: ScenarioSpec) -> None:
+    """Reject scenario payload tampering before any workspace or tool is created."""
+    if (scenario.split, scenario.family_id, scenario.tool_schema_lineage) != (
+        registration.split,
+        registration.family_id,
+        registration.tool_schema_lineage,
+    ):
+        raise ValueError("scenario identity differs from its registered family")
+    factors = {
+        "event_timing": scenario.event_timing,
+        "outcome_type": scenario.outcome_type,
+        "dependency_relation": scenario.dependency_relation,
+    }
+    _verify_scenario(
+        registration.blueprint,
+        scenario.public_state,
+        scenario.oracle,
+        [dict(action) for action in scenario.public_actions],
+        factors,
+    )
+    payload = {
+        "registry_version": REGISTRY_VERSION,
+        "split": scenario.split,
+        "family_id": scenario.family_id,
+        "tool_schema_lineage": scenario.tool_schema_lineage,
+        "composition_id": scenario.composition_id,
+        "seed": scenario.seed,
+        "factors": factors,
+        "public_goal": scenario.public_goal,
+        "public_state": scenario.public_state,
+        "public_actions": [dict(action) for action in scenario.public_actions],
+        "event": dict(scenario.event),
+        "oracle": scenario.oracle,
+        "contract_sha256": registration.contract_sha256,
+        "verifier_sha256": registration.verifier_sha256,
+    }
+    if _sha(payload) != scenario.scenario_sha256:
+        raise ValueError("scenario payload hash does not match its evaluator digest")
 
 
 def factorial_scenarios(registration: FamilyRegistration, *, seed_start: int = 0, scenario_key: bytes | None = None) -> tuple[ScenarioSpec, ...]:
