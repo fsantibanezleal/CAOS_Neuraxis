@@ -13,7 +13,10 @@ from pipeline.dynamic_families import (
     factorial_scenarios,
     generate_scenario,
     validate_registry,
+    validate_scenario,
 )
+
+TEST_ONLY_SCENARIO_KEY = b"dynamic-family-test-key-not-evidence-32bytes"
 
 
 def test_adversarial_registry_has_disjoint_families_and_schemas_for_all_splits():
@@ -45,8 +48,9 @@ def test_adversarial_registry_rejects_duplicate_lineage_and_missing_counterfactu
 @pytest.mark.parametrize("registration_index", range(8))
 def test_adversarial_every_pilot_family_has_a_nontrivial_54_cell_scenario_block(registration_index):
     registration = [row for row in family_registry() if row.split == "pilot"][registration_index]
-    rows = factorial_scenarios(registration, seed_start=1000)
+    rows = factorial_scenarios(registration, seed_start=1000, scenario_key=TEST_ONLY_SCENARIO_KEY)
     assert len(rows) == 54
+    assert len({row.composition_id for row in rows}) == 54
     assert len({(row.event_timing, row.outcome_type, row.dependency_relation) for row in rows}) == 54
     assert {row.event_timing for row in rows} == set(EVENT_TIMINGS)
     assert {row.outcome_type for row in rows} == set(OUTCOME_TYPES)
@@ -65,12 +69,22 @@ def test_adversarial_every_pilot_family_has_a_nontrivial_54_cell_scenario_block(
 def test_adversarial_scenario_generation_is_replayable_and_seed_sensitive():
     registration = next(row for row in family_registry() if row.split == "pilot")
     factors = dict(event_timing="during_execution", outcome_type="unknown", dependency_relation="one_branch")
-    first = generate_scenario(registration, seed=88, **factors)
-    replay = generate_scenario(registration, seed=88, **factors)
-    changed = generate_scenario(registration, seed=89, **factors)
+    first = generate_scenario(registration, seed=88, scenario_key=TEST_ONLY_SCENARIO_KEY, **factors)
+    replay = generate_scenario(registration, seed=88, scenario_key=TEST_ONLY_SCENARIO_KEY, **factors)
+    changed = generate_scenario(registration, seed=89, scenario_key=TEST_ONLY_SCENARIO_KEY, **factors)
     assert first == replay
     assert first.scenario_sha256 != changed.scenario_sha256
     assert first.public_state != changed.public_state
+    validate_scenario(registration, first)
+
+
+def test_pilot_scenario_requires_private_key_and_opaque_episode_id():
+    registration = next(row for row in family_registry() if row.split == "pilot")
+    factors = dict(seed=23, event_timing="before_dispatch", outcome_type="success", dependency_relation="current_plan")
+    with pytest.raises(ValueError, match="256-bit key"):
+        generate_scenario(registration, **factors)
+    scenario = generate_scenario(registration, scenario_key=TEST_ONLY_SCENARIO_KEY, **factors)
+    assert "23" not in scenario.composition_id
 
 
 def test_adversarial_confirmatory_scenario_generation_fails_closed():
