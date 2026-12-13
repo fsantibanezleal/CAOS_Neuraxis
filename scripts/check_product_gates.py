@@ -66,6 +66,7 @@ def main() -> int:
         ("core research artifacts", [PY, "scripts/check_artifacts.py"]),
         ("research reports", [PY, "scripts/check_research.py"]),
         ("dynamic runner contract and evidence", [PY, "scripts/check_dynamic_runner.py"]),
+        ("dynamic environment workload receipt", [PY, "scripts/check_dynamic_workload.py"]),
         ("event-response audit", [PY, "scripts/check_event_responses.py"]),
         ("semantic transfer", [PY, "scripts/check_semantic_transfer.py"]),
         ("semantic routing", [PY, "scripts/check_semantic_routing.py"]),

@@ -55,6 +55,7 @@ jobs:
       - run: python scripts/check_research.py
       - run: python scripts/check_preregistration.py
       - run: python scripts/check_dynamic_runner.py
+      - run: python scripts/check_dynamic_workload.py
       - run: python scripts/check_operations.py
       - run: python scripts/check_template_residue.py
       - run: python scripts/check_content_standards.py
