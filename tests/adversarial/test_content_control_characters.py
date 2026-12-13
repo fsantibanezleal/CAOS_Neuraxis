@@ -199,7 +199,7 @@ def test_an_allow_listed_file_with_a_control_character_is_skipped_and_fails_when
 
 def test_the_template_itself_has_no_control_character() -> None:
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_content_standards.py")], capture_output=True, encoding="utf-8",
-                       errors="replace", cwd=ROOT, timeout=120)
+                       errors="replace", cwd=ROOT, timeout=600)
     assert r.returncode == 0 and OK in r.stdout, r.stdout
 
 

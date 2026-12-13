@@ -46,15 +46,20 @@ def test_adversarial_registry_rejects_duplicate_lineage_and_missing_counterfactu
 
 
 @pytest.mark.parametrize("registration_index", range(8))
-def test_adversarial_every_pilot_family_has_a_nontrivial_54_cell_scenario_block(registration_index):
+def test_adversarial_every_pilot_family_has_ten_replicated_randomized_54_cell_blocks(registration_index):
     registration = [row for row in family_registry() if row.split == "pilot"][registration_index]
     rows = factorial_scenarios(registration, seed_start=1000, scenario_key=TEST_ONLY_SCENARIO_KEY)
-    assert len(rows) == 54
-    assert len({row.composition_id for row in rows}) == 54
-    assert len({(row.event_timing, row.outcome_type, row.dependency_relation) for row in rows}) == 54
-    assert {row.event_timing for row in rows} == set(EVENT_TIMINGS)
-    assert {row.outcome_type for row in rows} == set(OUTCOME_TYPES)
-    assert {row.dependency_relation for row in rows} == set(DEPENDENCY_RELATIONS)
+    assert len(rows) == 540
+    assert len({row.composition_id for row in rows}) == 540
+    assert {row.seed for row in rows} == set(range(1000, 1010))
+    for replicate in range(10):
+        block = rows[replicate * 54 : (replicate + 1) * 54]
+        cells = {(row.event_timing, row.outcome_type, row.dependency_relation) for row in block}
+        assert len(cells) == 54
+        assert {row.event_timing for row in block} == set(EVENT_TIMINGS)
+        assert {row.outcome_type for row in block} == set(OUTCOME_TYPES)
+        assert {row.dependency_relation for row in block} == set(DEPENDENCY_RELATIONS)
+        assert {row.seed for row in block} == {1000 + replicate}
     for row in rows:
         resource_ids = set(row.public_state["resource_revisions"])
         assert row.event["resource_id"] in resource_ids
@@ -64,6 +69,28 @@ def test_adversarial_every_pilot_family_has_a_nontrivial_54_cell_scenario_block(
         assert "oracle" not in row.public_state
         assert "expected" not in row.public_state
         assert len(row.scenario_sha256) == 64
+
+
+def test_adversarial_pilot_factorial_randomizes_cells_and_pairs_each_cell_on_the_same_seed():
+    registration = next(row for row in family_registry() if row.split == "pilot")
+    first = factorial_scenarios(registration, seed_start=50, seed_replicates=10, scenario_key=TEST_ONLY_SCENARIO_KEY)
+    replay = factorial_scenarios(registration, seed_start=50, seed_replicates=10, scenario_key=TEST_ONLY_SCENARIO_KEY)
+    assert first == replay
+    assert [
+        (row.event_timing, row.outcome_type, row.dependency_relation) for row in first[:54]
+    ] != sorted((row.event_timing, row.outcome_type, row.dependency_relation) for row in first[:54])
+    matched = first[:2]
+    assert matched[0].seed == matched[1].seed == 50
+    assert matched[0].public_goal == matched[1].public_goal
+    assert sorted(matched[0].public_state["resource_revisions"].values()) == sorted(matched[1].public_state["resource_revisions"].values())
+
+
+def test_adversarial_pilot_factorial_requires_ten_seed_replicates_and_external_key():
+    registration = next(row for row in family_registry() if row.split == "pilot")
+    with pytest.raises(ValueError, match="at least ten seed replicates"):
+        factorial_scenarios(registration, seed_replicates=9, scenario_key=TEST_ONLY_SCENARIO_KEY)
+    with pytest.raises(ValueError, match="256-bit key"):
+        factorial_scenarios(registration)
 
 
 def test_adversarial_scenario_generation_is_replayable_and_seed_sensitive():
