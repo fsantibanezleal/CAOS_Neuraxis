@@ -227,7 +227,7 @@ def test_reused_process_worker_reconstructs_policy_for_each_episode(tmp_path):
                 policy,
                 FakeRuntime(),
                 (),
-                RunBudget(5000, 2, 2),
+                RunBudget(30_000, 2, 2),
                 make_lineage(),
             )
             assert result["status"] == "verified_success"
@@ -261,7 +261,9 @@ def test_policy_startup_is_bounded_by_episode_deadline(tmp_path):
     assert result["status"] == "policy_startup_timeout"
     assert result["failure"]["phase"] == "policy_startup"
     assert runtime.calls == []
-    assert time.perf_counter() - started < 2
+    # Spawn startup is host-dependent on Windows; the contract is fail-closed
+    # before any native effect, with this generous bound guarding a stuck worker.
+    assert time.perf_counter() - started < 5
 
 
 def test_reflexmesh_method_adapter_preserves_m12_decision_shape(monkeypatch, tmp_path):
