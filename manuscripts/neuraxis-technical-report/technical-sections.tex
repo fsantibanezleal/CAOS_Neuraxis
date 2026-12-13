@@ -23,7 +23,7 @@ Neuraxis binds evidence to versioned JSON contracts rather than informal filenam
 
 These contracts form a dependency chain rather than 22 independent scientific findings. An episode is referenced by an index, validated against a schema, checked against lineage, and then aggregated into a report. The UI renders an evidence view only after the supporting artifacts pass their own checks. Schema validity establishes structure and required keys; producer tests show that code writes the boundary; consumer tests and provider-swap tests exercise the named reader and an alternate implementation. None proves that an outcome value is true. Scientific claims still require source digests and an independent outcome evaluator.
 \begin{table}[H]\centering\small
-\begin{tabularx}{.95\linewidth}{lrlX}\toprule
+\begin{tabularx}{.95\linewidth}{P{.20\linewidth}rP{.28\linewidth}>{\raggedright\arraybackslash}X}\toprule
 Evidence group & Contracts & Primary identity & Consumer-facing use\\\midrule
 Product identity and release & 4 & Product version and catalog digest & Determine declared identity and release availability\\
 Core experiment & 5 & Index, run, episode and lineage & Reproduce and audit the 14,400-episode core denominator\\
