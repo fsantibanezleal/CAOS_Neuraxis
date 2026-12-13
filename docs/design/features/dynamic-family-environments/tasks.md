@@ -14,7 +14,8 @@
 | Implement loopback HTTP idempotency environment | DFE-001/003/004/005 | Implemented with loopback service; acceptance open | Episode-owned ephemeral 127.0.0.1 service handles status/idempotency; unknown-response/event reconciliation tests remain |
 | Implement goal revision and multi-resource recovery environments | DFE-001/003/004/005 | File-backed path implemented; acceptance open | Replan/retract and transaction counterfactuals pass fixture checks; concurrent transaction tests remain |
 | Prove oracle separation, event semantics and cross-method pairing | DFE-002/003/006 | Partial | Scenario-bound event identity/kind/timing/action/target/scope/outcome checks, duplicate-delivery rejection, domain-specific resource invalidation across all eight domains, stale-candidate rejection, receipt-time measurement for timed events, paired receipts and ten randomized same-seed pilot factor blocks pass; executed factorial coverage and domain effect races remain |
-| Validate on representative local workloads and update evidence limits | DFE-001/003/006 | Open | Per-domain latency, memory, startup, file/process/service cost and failure inventory |
+| Validate on representative local workloads and update evidence limits | DFE-001/003/006 | In progress | `scripts/benchmark_dynamic_environments.py`; per-domain latency, memory, startup, file/process/service cost and failure inventory |
+| Execute and audit the balanced validation workload receipt | DFE-007 | In progress | `scripts/check_dynamic_workload.py`; retain all 54 timing/outcome/dependency cells per domain and label metrics as local engineering measurements |
 | Run feature convergence and update NXR-DYN-001 progress | DFE-001..006 | Blocked | Every gate passes; pilot remains a distinct subsequently authorized protocol stage |
 
 ## Current engineering checks
