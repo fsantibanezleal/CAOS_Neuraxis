@@ -147,7 +147,7 @@ def test_dynamic_runner_verifies_each_domain_from_native_effect_receipts(registr
 
 
 @pytest.mark.parametrize("registration", [row for row in family_registry() if row.split == "pilot"], ids=lambda row: row.blueprint.domain)
-def test_during_execution_event_is_applied_inside_each_domain_effect_window(registration, tmp_path):
+def test_adversarial_during_execution_event_is_applied_inside_each_domain_effect_window(registration, tmp_path):
     scenario = _scenario(registration, timing="during_execution")
     workspace = tmp_path / registration.blueprint.domain
     workspace.mkdir()
