@@ -10,6 +10,7 @@ from scripts.benchmark_dynamic_environments import (
     EVENT_TIMINGS,
     OUTCOME_TYPES,
     ProcessTreeSampler,
+    _receipt_digests,
     _runtime_digest,
     _source_hashes,
     family_registry,
@@ -62,6 +63,7 @@ def test_adversarial_workload_summary_keeps_failed_scenarios_in_counts():
             "process_tree_peak_rss_bytes": 1024,
             "workspace_file_count": 2,
             "workspace_bytes": 100,
+            "effect_receipts": [],
         },
         {
             "status": "policy_error",
@@ -76,6 +78,7 @@ def test_adversarial_workload_summary_keeps_failed_scenarios_in_counts():
             "process_tree_peak_rss_bytes": 2048,
             "workspace_file_count": 3,
             "workspace_bytes": 200,
+            "effect_receipts": [{"action_id": "rebuild", "error_type": "TimeoutExpired"}],
         },
     ]
 
@@ -89,6 +92,20 @@ def test_adversarial_workload_summary_keeps_failed_scenarios_in_counts():
         "event:RuntimeError": 1,
         "policy:ValueError": 1,
     }
+    assert result["effect_errors_by_action_and_type"] == {"rebuild:TimeoutExpired": 1}
+
+
+def test_effect_receipt_summary_keeps_redacted_failure_class():
+    result = _receipt_digests([{
+        "status": "effect_unknown",
+        "intent": {"action_id": "rebuild"},
+        "outcome": {"evidence": {"error_type": "TimeoutExpired", "message": "D:/private/path"}},
+    }])
+
+    assert result[0]["status"] == "effect_unknown"
+    assert result[0]["action_id"] == "rebuild"
+    assert result[0]["error_type"] == "TimeoutExpired"
+    assert "private" not in str(result)
 
 
 def test_adversarial_process_tree_sampler_includes_its_process():

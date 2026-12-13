@@ -37,7 +37,7 @@ def validate(path: Path = REPORT) -> dict[str, Any]:
     if not _digest(expected_digest) or sha256_bytes(canonical_bytes(unsigned)) != expected_digest:
         raise ValueError("workload report digest does not match its contents")
     if (
-        report.get("schema_version") != 1
+        report.get("schema_version") != 2
         or report.get("protocol_id") != "NXR-DYN-RB-001"
         or report.get("measurement_kind") != "local_engineering_resource_characterization"
         or report.get("is_pilot_evidence") is not False
@@ -102,6 +102,18 @@ def validate(path: Path = REPORT) -> dict[str, Any]:
             )
         ):
             raise ValueError("workload run is missing its receipts, result or lineage hashes")
+        for receipt in row["effect_receipts"] + row["event_receipts"]:
+            if (
+                not isinstance(receipt, dict)
+                or not isinstance(receipt.get("status"), str)
+                or not _digest(receipt.get("receipt_sha256"))
+            ):
+                raise ValueError("workload receipt status or commitment is malformed")
+        for receipt in row["effect_receipts"]:
+            if receipt.get("action_id") is not None and not isinstance(receipt.get("action_id"), str):
+                raise ValueError("effect receipt action identity is malformed")
+            if receipt.get("error_type") is not None and not isinstance(receipt.get("error_type"), str):
+                raise ValueError("effect receipt failure type is malformed")
         for metric in (
             "runtime_startup_ms", "family_environment_startup_ms", "episode_wall_ms",
             "end_to_end_wall_ms", "process_tree_peak_rss_bytes", "process_tree_sample_count",

@@ -278,13 +278,26 @@ def _workspace_cost(workspace: Path) -> tuple[int, int]:
 
 
 def _receipt_digests(receipts: list[dict[str, Any]]) -> list[dict[str, str]]:
-    return [
-        {
+    result = []
+    for receipt in receipts:
+        entry = {
             "status": str(receipt.get("status", "unknown")),
             "receipt_sha256": sha256_bytes(canonical_bytes(receipt)),
         }
-        for receipt in receipts
-    ]
+        intent = receipt.get("intent", {})
+        outcome = receipt.get("outcome", {})
+        evidence = outcome.get("evidence", {}) if isinstance(outcome, dict) else {}
+        action_id = intent.get("action_id") if isinstance(intent, dict) else None
+        if isinstance(action_id, str):
+            entry["action_id"] = action_id
+        if isinstance(evidence, dict):
+            for name in ("error_type", "verification_error"):
+                value = evidence.get(name)
+                if isinstance(value, str):
+                    entry["error_type"] = value
+                    break
+        result.append(entry)
+    return result
 
 
 def _runtime_digest() -> str:
@@ -424,6 +437,12 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         for row in rows
         if not row["success"] and not row.get("failure") and not row.get("event_errors")
     )
+    effect_errors = Counter(
+        f"{receipt.get('action_id', 'unknown_action')}:{receipt['error_type']}"
+        for row in rows
+        for receipt in row.get("effect_receipts", [])
+        if receipt.get("error_type")
+    )
     latencies = [float(row["episode_wall_ms"]) for row in rows]
     startup = [float(row["family_environment_startup_ms"]) for row in rows if row.get("family_environment_startup_ms") is not None]
     policy = [float(value) for row in rows for value in row["policy_ms"]]
@@ -438,6 +457,7 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "unverified_or_execution_failures": sum(not row["verified"] for row in rows),
         "statuses": dict(sorted(statuses.items())),
         "failures_by_phase_and_type": dict(sorted(failures.items())),
+        "effect_errors_by_action_and_type": dict(sorted(effect_errors.items())),
         "episode_wall_ms": {"p50": statistics.median(latencies), "p95": percentile(latencies, 0.95), "max": max(latencies)},
         "environment_startup_ms": {"p50": statistics.median(startup), "p95": percentile(startup, 0.95), "max": max(startup)},
         "policy_decision_ms": {"p50": statistics.median(policy), "p95": percentile(policy, 0.95), "max": max(policy)} if policy else None,
@@ -474,7 +494,7 @@ def build_report(
     ]
     randomizer.shuffle(execution_plan)
     checkpoint_metadata = {
-        "schema_version": 1,
+        "schema_version": 2,
         "protocol_id": "NXR-DYN-RB-001",
         "base_seed": base_seed,
         "randomization_seed": RANDOMIZATION_SEED,
