@@ -2673,6 +2673,8 @@ def enrich_figure_explanations(root: Path) -> int:
                 if cleaned != original.strip():
                     markdown["source"] = cleaned.splitlines(keepends=True)
                     updated += 1
+            nb["cells"] = [cell for cell in nb["cells"]
+                           if cell.get("cell_type") != "markdown" or source_of(cell).strip()]
             index = 0
             seen_readers: set[str] = set()
             seen_details: set[str] = set()
@@ -2898,8 +2900,8 @@ def repair_proposed_method_context(root: Path) -> int:
     """Identify M12 as a separate proposed-controller illustration in both languages."""
     changed = 0
     text = {
-        "en": ("## Comparison\n\nPublished-method evidence is limited to M09, M10 and M11. The additional fresh M11/M12 matched run is a separate demonstration of the proposed controller; M12 is not a published comparator, and a single condition cannot establish an advantage."),
-        "es": ("## Comparación\n\nLa evidencia de métodos publicados se limita a M09, M10 y M11. La ejecución emparejada y nueva de M11/M12 es una demostración separada del controlador propuesto; M12 no es una referencia publicada y una sola condición no permite establecer una ventaja."),
+        "en": ("## Comparison\n\nPublished-method evidence is limited to M09, M10 and M11. The additional fresh M11/M12 matched run is a separate demonstration of the proposed controller; M12 is not a published method, and a single condition cannot establish an advantage."),
+        "es": ("## Comparación\n\nLa evidencia de métodos publicados se limita a M09, M10 y M11. La ejecución emparejada y nueva de M11/M12 es una demostración separada del controlador propuesto; M12 no es un método publicado y una sola condición no permite establecer una ventaja."),
     }
     for lang in ("en", "es"):
         path = root / "notebooks" / lang / "04-deliberation-allocation" / "03-prior-methods-comparison.ipynb"
