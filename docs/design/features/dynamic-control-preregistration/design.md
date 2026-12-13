@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This feature is research infrastructure for NXR-DYN-001. The protocol and scenario-specification layers exist; the executable workflow layer and all evidence-bearing study stages remain open. This document records the boundary so a passing generator test cannot be mistaken for a validated experiment.
+This feature is research infrastructure for NXR-DYN-001. The protocol, scenario-specification layer, eight local synthetic workflows, dynamic runner, validation selector, pilot-record validator, and power planner are implemented. Evidence-bearing study stages remain open: independent family review, accepted external validation and pilot records, a valid power receipt, independent protocol review, and held-out execution. This document records the boundary so a passing generator or engineering-workload test cannot be mistaken for a validated experiment.
 
 The complete path is: preregistered protocol -> split-disjoint family registry -> deterministic scenario specification -> isolated workflow environment -> broker-admitted action and event effects -> independent final-state verifier -> matched pilot records -> power and reviewer gates -> frozen confirmatory assignments -> held-out execution -> analysis. Confirmatory execution is unavailable until every protocol gate is satisfied.
 
