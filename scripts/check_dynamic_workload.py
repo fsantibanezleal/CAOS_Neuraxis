@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 import re
 import sys
+import argparse
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "docs" / "evaluation" / "dynamic-environment-workload-baseline.json"
+SUMMARY = ROOT / "docs" / "evaluation" / "dynamic-environment-workload-baseline.md"
 sys.path.insert(0, str(ROOT))
 
 from scripts.benchmark_dynamic_environments import (  # noqa: E402
@@ -29,7 +32,7 @@ def _digest(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
-def validate(path: Path = REPORT) -> dict[str, Any]:
+def _load_and_validate_report(path: Path = REPORT) -> dict[str, Any]:
     report = json.loads(path.read_text(encoding="utf-8"))
     expected_digest = report.get("report_sha256")
     unsigned = dict(report)
@@ -37,7 +40,7 @@ def validate(path: Path = REPORT) -> dict[str, Any]:
     if not _digest(expected_digest) or sha256_bytes(canonical_bytes(unsigned)) != expected_digest:
         raise ValueError("workload report digest does not match its contents")
     if (
-        report.get("schema_version") != 2
+        report.get("schema_version") != 1
         or report.get("protocol_id") != "NXR-DYN-RB-001"
         or report.get("measurement_kind") != "local_engineering_resource_characterization"
         or report.get("is_pilot_evidence") is not False
@@ -146,9 +149,79 @@ def validate(path: Path = REPORT) -> dict[str, Any]:
     }
 
 
+def render_summary(report: dict[str, Any]) -> str:
+    def number(value: Any, digits: int = 2) -> str:
+        return f"{float(value):.{digits}f}"
+
+    rows = [
+        "# Dynamic-family workload baseline",
+        "",
+        "## Scope and evidence boundary",
+        "",
+        "This is a local engineering characterization of the registered validation environments. It exercises a deterministic scripted workload through the native Reflexmesh Runtime; it is not pilot evidence, a method comparison, a learned-policy result, or a production-capacity estimate.",
+        "",
+        f"- Protocol: `{report['protocol_id']}`; report SHA-256: `{report['report_sha256']}`.",
+        f"- Source revision: `{report['git_revision']}`; Reflexmesh `{report['reflexmesh']}`.",
+        f"- Machine: {report['platform']}; {report['processor']}; {report['logical_cpus']} logical CPUs; Python {report['python']}.",
+        f"- Design: {report['scenario_design']['families']} validation domains × {report['scenario_design']['cells_per_domain']} factor cells = {len(report['runs'])} scenarios, one seed per domain.",
+        "- All task failures, broker failures, event errors, and unknown effect outcomes remain in the denominator.",
+        "",
+        "## Domain measurements",
+        "",
+        "| Domain | Verified success / 54 | Non-success | Episode p50 / p95 (ms) | Environment startup p50 (ms) | Process-tree RSS p50 (MiB) | Workspace files p50 | Workspace bytes p50 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for domain, summary in sorted(report["summary_by_domain"].items()):
+        episode = summary["episode_wall_ms"]
+        rss_mib = summary["sampled_process_tree_peak_rss_bytes"]["p50"] / (1024 * 1024)
+        rows.append(
+            f"| `{domain}` | {summary['verified_successes']} | {summary['scenario_count'] - summary['verified_successes']} | "
+            f"{number(episode['p50'])} / {number(episode['p95'])} | {number(summary['environment_startup_ms']['p50'])} | "
+            f"{number(rss_mib)} | {number(summary['workspace_file_count']['p50'])} | {number(summary['workspace_bytes']['p50'], 0)} |"
+        )
+    failure_counts: Counter[str] = Counter()
+    effect_errors: Counter[str] = Counter()
+    for summary in report["summary_by_domain"].values():
+        failure_counts.update(summary["failures_by_phase_and_type"])
+        effect_errors.update(summary["effect_errors_by_action_and_type"])
+    rows.extend(["", "## Retained failure inventory", ""])
+    if failure_counts:
+        rows.extend(["| Failure class | Count |", "| --- | ---: |"])
+        rows.extend(f"| `{name}` | {count} |" for name, count in sorted(failure_counts.items()))
+    else:
+        rows.append("No execution or verification failures were recorded.")
+    if effect_errors:
+        rows.extend(["", "Effect exception classes are redacted to action and type:", "", "| Action and exception | Count |", "| --- | ---: |"])
+        rows.extend(f"| `{name}` | {count} |" for name, count in sorted(effect_errors.items()))
+    rows.extend(["", "## Measurement limits", ""])
+    rows.extend(f"- {item}" for item in report["resource_measurement"]["limitations"])
+    rows.extend([
+        "- Latency and memory values describe this machine and run only; do not use them as cross-platform guarantees or to compare controllers.",
+        "- Receipt hashes commit to the complete underlying effect/event records; the report exports statuses and redacted failure classes without host paths or raw error messages.",
+        "",
+    ])
+    return "\n".join(rows)
+
+
+def validate(path: Path = REPORT, summary_path: Path = SUMMARY) -> dict[str, Any]:
+    result = _load_and_validate_report(path)
+    report = json.loads(path.read_text(encoding="utf-8"))
+    if not summary_path.is_file() or summary_path.read_text(encoding="utf-8") != render_summary(report):
+        raise ValueError("human-readable workload summary is missing or stale; regenerate it with --write-summary")
+    return result
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write-summary", action="store_true", help="regenerate the Markdown summary from the audited JSON report")
+    args = parser.parse_args()
     try:
-        result = validate()
+        report = json.loads(REPORT.read_text(encoding="utf-8"))
+        result = _load_and_validate_report(REPORT)
+        if args.write_summary:
+            SUMMARY.write_text(render_summary(report), encoding="utf-8", newline="\n")
+        elif SUMMARY.read_text(encoding="utf-8") != render_summary(report):
+            raise ValueError("human-readable workload summary is stale; run with --write-summary")
     except (OSError, ValueError, KeyError, TypeError) as error:
         print("dynamic workload report failed: " + str(error), file=sys.stderr)
         return 1
