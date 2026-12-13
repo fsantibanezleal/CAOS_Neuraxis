@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-- Upgrade the separately published Reflexmesh runtime to 0.1.3, which includes the opt-in dependency-scoped M12 proposal path; preserve all historical evaluation outcomes and keep confirmatory claims gated by the prospective study.
 - Add prospective dynamic-control protocol NXR-DYN-001 with machine-checked hypotheses, matched conditions, safety thresholds, disjoint family/schema split rules, and fail-closed test-spec generation. The confirmatory study remains blocked until its authored workflows, candidate, independent review, and power calculation are validated.
 
+## [0.02.027] - 2026-12-13
+
+- Adopt Reflexmesh 0.1.4 across runtime, notebook and deployment pins. M13 remains an experimental opt-in candidate; prior results and conclusions are unchanged.
 ## [0.02.026] - 2026-12-06
 
 - Declare the initial benchmark artifact load as a busy loading state so the shell gate waits for the verified index before measuring content. This closes the live mobile race found after 0.02.025; research data and results are unchanged.
