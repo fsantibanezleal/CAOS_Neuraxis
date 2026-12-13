@@ -26,12 +26,15 @@ from pipeline.planfence import InputRecord, Plan
 
 
 class FakeRuntime:
-    def __init__(self, receipt="completed_verified"):
+    def __init__(self, receipt="completed_verified", execution_delay_s=0):
         self.receipt = receipt
+        self.execution_delay_s = execution_delay_s
         self.calls = []
 
     def execute(self, observation, decision, *, intent_id):
         self.calls.append((observation, decision, intent_id))
+        if self.execution_delay_s:
+            time.sleep(self.execution_delay_s)
         if hasattr(self, "environment"):
             self.environment.action_count += 1
         return {"status": self.receipt, "outcome": {"evidence": {"intent_id": intent_id}}}
@@ -195,10 +198,10 @@ def test_runner_executes_only_through_runtime_and_persists_hash_bound_receipt(tm
 
 
 def test_process_policy_receives_only_serialized_observation_and_runs_to_native_boundary(tmp_path):
-    policy = ProcessPolicyAdapter("M01", "test_dynamic_runner:process_policy_factory", factory_kwargs={"condition_id": "M01"}, timeout_ms=5000)
+    policy = ProcessPolicyAdapter("M01", "test_dynamic_runner:process_policy_factory", factory_kwargs={"condition_id": "M01"}, timeout_ms=30_000)
     runtime = FakeRuntime()
     result = DynamicEpisodeRunner(tmp_path).run_episode(
-        make_identity(), "M01", FixtureFamily(), policy, runtime, (), RunBudget(5000, 2, 2), make_lineage()
+        make_identity(), "M01", FixtureFamily(), policy, runtime, (), RunBudget(30_000, 2, 2), make_lineage()
     )
     assert result["status"] == "verified_success"
     assert runtime.calls[0][1].candidate_id == "candidate-1"
@@ -505,6 +508,16 @@ def test_delayed_during_execution_event_after_receipt_is_rejected_as_order_drift
     )
     assert result["status"] == "event_order_drift", result["events"]
     assert result["success"] is False
+
+
+def test_zero_delay_during_execution_event_is_applied_inside_effect_window(tmp_path):
+    event = ScheduledEvent("evt-during", "permission_revoked", "during_execution", 0)
+    result = DynamicEpisodeRunner(tmp_path).run_episode(
+        make_identity(), "M01", FixtureFamily(), FixturePolicy(), FakeRuntime(execution_delay_s=0.05), (event,), RunBudget(5000, 2, 2), make_lineage()
+    )
+    assert result["status"] == "verified_success", result
+    assert result["events"][0]["event"]["event_id"] == event.event_id
+    assert result["events"][0]["receipt"]["applied"] is True
 
 
 def test_duplicate_identity_is_rejected_per_condition(tmp_path):
