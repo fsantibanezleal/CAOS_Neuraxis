@@ -567,9 +567,9 @@ class DynamicEpisodeRunner:
         environment: EpisodeEnvironment | None = None
 
         def apply(event: ScheduledEvent) -> None:
-            applied_at_ms = (time.perf_counter() - started) * 1000
             try:
                 receipt = asdict(environment.apply_event(event))  # type: ignore[union-attr]
+                applied_at_ms = (time.perf_counter() - started) * 1000
                 with event_lock:
                     event_records.append({"event": asdict(event), "receipt": receipt, "applied_at_ms": applied_at_ms})
             except Exception as error:
@@ -642,12 +642,12 @@ class DynamicEpisodeRunner:
 
                 due_during = [e for e in schedule if e.timing == "during_execution" and e.action_index == action_index and e.event_id not in fired]
                 threads = []
+                execution_started = time.perf_counter()
                 for event in due_during:
                     thread = threading.Thread(target=lambda item=event: (time.sleep(item.delay_ms / 1000), apply(item)), daemon=True)
                     thread.start()
                     threads.append(thread)
                     fired.add(event.event_id)
-                execution_started = time.perf_counter()
                 try:
                     receipt = _receipt_json(runtime.execute(observation, decision, intent_id=f"{identity.composition_id}:{condition_id}:{action_index}"))
                 except Exception as error:
@@ -656,6 +656,8 @@ class DynamicEpisodeRunner:
                     receipt = {"status": "admission_rejected", "error_type": type(error).__name__}
                 execution_ms = (time.perf_counter() - execution_started) * 1000
                 execution_finished = time.perf_counter()
+                execution_start_ms = (execution_started - started) * 1000
+                execution_finish_ms = (execution_finished - started) * 1000
                 counters["tool_calls"] += 1
                 for thread in threads:
                     thread.join(timeout=max(0.0, deadline - time.perf_counter()))
@@ -665,10 +667,10 @@ class DynamicEpisodeRunner:
                 if any(
                     record["event"]["timing"] == "during_execution"
                     and record["event"]["action_index"] == action_index
-                    and record["applied_at_ms"] > (execution_finished - started) * 1000
+                    and not execution_start_ms <= record["applied_at_ms"] <= execution_finish_ms
                     for record in event_records
                 ):
-                    failure = {"phase": "schedule", "type": "EventOrderDrift", "message": "during_execution intervention arrived after the native effect returned"}
+                    failure = {"phase": "schedule", "type": "EventOrderDrift", "message": "during_execution intervention was applied outside the native effect interval"}
                     status = "event_order_drift"
                 effects.append(receipt)
                 decisions.append({"sequence": len(decisions), "observation_sha256": hashlib.sha256(observation_wire).hexdigest(), "decision": decision.to_dict(), "policy_ms": policy_ms, "execution_ms": execution_ms, "effect_receipt_index": len(effects) - 1})
