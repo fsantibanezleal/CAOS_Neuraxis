@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import sys
 import json
+import sys
 import subprocess
 from pathlib import Path
 
@@ -68,33 +68,28 @@ def test_power_plan_blocks_incompatible_pilot_and_over_cap_runs():
     assert plan.within_resource_cap is False
 
 
-def test_adversarial_power_planner_cli_binds_receipt_to_all_protocol_conditions(tmp_path):
-    pilot = [
-        {
-            "split": "pilot",
-            "family_id": f"pilot-family-{index % 8}",
-            "composition_id": f"pilot-composition-{index:03d}",
-            "baseline_success": bool(index % 2),
-            "candidate_success": bool((index + 1) % 2),
-        }
-        for index in range(120)
-    ]
+def test_adversarial_power_planner_cli_rejects_unreceipted_boolean_pairs(tmp_path):
     pilot_path = tmp_path / "pilot-pairs.json"
-    receipt_path = tmp_path / "power-calculation.json"
-    pilot_path.write_text(json.dumps(pilot), encoding="utf-8")
+    records_root = tmp_path / "records"
+    records_root.mkdir()
+    key_path = tmp_path / "pilot.key"
+    key_path.write_bytes(b"k" * 32)
+    pilot_path.write_text(json.dumps([{"baseline_success": True, "candidate_success": False}]), encoding="utf-8")
     result = subprocess.run(
         [
             sys.executable,
             str(ROOT / "scripts" / "plan_paired_power.py"),
             str(pilot_path),
+            "--records-root",
+            str(records_root),
+            "--scenario-key-file",
+            str(key_path),
             "--output",
-            str(receipt_path),
+            str(tmp_path / "power-calculation.json"),
         ],
         check=False,
         capture_output=True,
         text=True,
     )
-    assert result.returncode == 0, result.stderr
-    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-    assert receipt["plan"]["conditions"] == 7
-    assert receipt["plan"]["heldout_families"] == 8
+    assert result.returncode == 2
+    assert "pilot inventory does not match the required versioned schema" in result.stderr
