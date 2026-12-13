@@ -424,11 +424,6 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         for row in rows
         if not row["success"] and not row.get("failure") and not row.get("event_errors")
     )
-    failures.update(
-        f"verification:{row['status']}"
-        for row in rows
-        if not row["success"] and not row.get("failure") and not row.get("event_errors")
-    )
     latencies = [float(row["episode_wall_ms"]) for row in rows]
     startup = [float(row["family_environment_startup_ms"]) for row in rows if row.get("family_environment_startup_ms") is not None]
     policy = [float(value) for row in rows for value in row["policy_ms"]]
@@ -461,16 +456,21 @@ def build_report(output_root: Path, base_seed: int = BASE_SEED) -> dict[str, Any
     runtime_sha256 = _runtime_digest()
     randomizer = random.Random(RANDOMIZATION_SEED)
     all_rows: list[dict[str, Any]] = []
-    by_domain: dict[str, Any] = {}
-    for family_index, registration in enumerate(sorted(registrations, key=lambda row: row.blueprint.domain)):
-        cells = list(FACTORIAL)
-        randomizer.shuffle(cells)
-        rows = [
-            run_case(registration, cell, base_seed + family_index, output_root, source_hashes, runtime_sha256)
-            for cell in cells
-        ]
-        by_domain[registration.blueprint.domain] = summarize(rows)
-        all_rows.extend(rows)
+    by_domain_rows: dict[str, list[dict[str, Any]]] = {row.blueprint.domain: [] for row in registrations}
+    execution_plan = [
+        (registration, cell, base_seed + family_index)
+        for family_index, registration in enumerate(sorted(registrations, key=lambda row: row.blueprint.domain))
+        for cell in FACTORIAL
+    ]
+    randomizer.shuffle(execution_plan)
+    for registration, cell, seed in execution_plan:
+        row = run_case(registration, cell, seed, output_root, source_hashes, runtime_sha256)
+        by_domain_rows[registration.blueprint.domain].append(row)
+        all_rows.append(row)
+    by_domain = {
+        domain: summarize(rows)
+        for domain, rows in sorted(by_domain_rows.items())
+    }
 
     git_revision = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, capture_output=True, text=True,
@@ -510,6 +510,7 @@ def build_report(output_root: Path, base_seed: int = BASE_SEED) -> dict[str, Any
                 "Polling can miss short-lived process memory spikes between samples.",
                 "Process-tree RSS includes the preloaded Python runner baseline and is not incremental environment-only memory.",
                 "Percentiles summarize this balanced, single-seed validation grid; they are not population estimates.",
+                "Host-level contention is uncontrolled and is not measured; concurrent workstation activity can affect latency.",
                 "Synthetic validation-family workloads do not establish external workload acceptance or production capacity.",
             ],
         },
