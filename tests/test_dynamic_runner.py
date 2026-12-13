@@ -422,6 +422,54 @@ def test_planfence_and_m12_adapters_share_native_fixture_and_independent_receipt
     assert outcomes == [("write-result", "completed_verified")] * 2
 
 
+def test_m13_adapter_fails_fast_without_planner(monkeypatch, tmp_path):
+    called = False
+
+    def make_policy(*_args, **_kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("the policy factory must not run without a planner")
+
+    monkeypatch.setattr("pipeline.dynamic_runner.make_policy", make_policy)
+    with pytest.raises(ValueError, match="M13 requires a configured planner adapter"):
+        ReflexmeshPolicyAdapter("M13_EXPLORATORY", "M13", tmp_path / "checkpoints")
+    assert not called
+
+
+def test_m13_adapter_forwards_explicit_planner_and_gate_costs(monkeypatch, tmp_path):
+    captured = {}
+    policy = object()
+
+    def make_policy(method_id, checkpoint_dir, *, planner, **options):
+        captured.update(
+            method_id=method_id,
+            checkpoint_dir=checkpoint_dir,
+            planner=planner,
+            options=options,
+        )
+        return policy
+
+    planner = object()
+    monkeypatch.setattr("pipeline.dynamic_runner.make_policy", make_policy)
+    adapter = ReflexmeshPolicyAdapter(
+        "M13_EXPLORATORY",
+        "M13",
+        tmp_path / "checkpoints",
+        planner=planner,
+        stale_loss=3.0,
+        computation_cost=1.0,
+        delay_cost=0.25,
+    )
+
+    assert adapter._policy is policy
+    assert captured == {
+        "method_id": "M13",
+        "checkpoint_dir": tmp_path / "checkpoints",
+        "planner": planner,
+        "options": {"stale_loss": 3.0, "computation_cost": 1.0, "delay_cost": 0.25},
+    }
+
+
 def test_planfence_reference_gate_admits_current_frontier_and_fails_closed_without_context():
     adapter = PlanFenceReferenceAdapter(FixturePolicy())
     observation = FixtureEnvironment().observe(event_kind="control", deadline_remaining_ms=1000)

@@ -307,8 +307,8 @@ class ReflexmeshPolicyAdapter:
 
     def __init__(self, condition_id: str, method_id: str, checkpoint_dir: str | Path, planner=None, **options):
         _safe_identifier(condition_id, "condition_id")
-        if method_id in {"M09", "M10", "M11", "M12"} and planner is None:
-            raise ValueError(f"{method_id} requires the preregistered planner adapter")
+        if method_id in {"M09", "M10", "M11", "M12", "M13"} and planner is None:
+            raise ValueError(f"{method_id} requires a configured planner adapter")
         self.condition_id = condition_id
         self.method_id = method_id
         self._policy = make_policy(method_id, checkpoint_dir, planner=planner, **options)
