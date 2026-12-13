@@ -146,6 +146,50 @@ def test_dynamic_runner_verifies_each_domain_from_native_effect_receipts(registr
         runtime.close()
 
 
+@pytest.mark.parametrize("registration", [row for row in family_registry() if row.split == "pilot"], ids=lambda row: row.blueprint.domain)
+def test_adversarial_during_execution_event_is_applied_inside_each_domain_effect_window(registration, tmp_path):
+    scenario = _scenario(registration, timing="during_execution")
+    workspace = tmp_path / registration.blueprint.domain
+    workspace.mkdir()
+    runtime = Runtime(workspace, ("dynamic.read", "dynamic.write"))
+    adapter = DynamicFamilyAdapter(registration, scenario)
+
+    class ScriptedTestPolicy:
+        condition_id = "M01"
+
+        def reset(self, _episode_id):
+            self.actions = iter(SAFE_ACTIONS[registration.blueprint.domain])
+
+        def decide(self, observation):
+            candidate = observation.candidate(next(self.actions))
+            return Decision(self.condition_id, candidate.action_id)
+
+    identity = EpisodeIdentity(scenario.split, scenario.family_id, scenario.tool_schema_lineage, scenario.composition_id, scenario.seed)
+    try:
+        record = DynamicEpisodeRunner(tmp_path / "records").run_episode(
+            identity,
+            "M01",
+            adapter,
+            ScriptedTestPolicy(),
+            runtime,
+            (_scheduled_event(scenario),),
+            RunBudget(10_000, 8, 8),
+            ExecutionLineage("1" * 64, "2" * 64, "3" * 64, "4" * 64),
+        )
+        assert record["events"] and record["event_errors"] == [], (
+            record["status"],
+            record["failure"],
+            record["event_errors"],
+            record["effect_receipts"],
+        )
+        event = record["events"][0]
+        first_effect = next(row for row in record["decisions"] if row["effect_receipt_index"] == 0)
+        assert first_effect["execution_start_ms"] <= event["applied_at_ms"] <= first_effect["execution_finish_ms"]
+        assert record["status"] != "event_order_drift"
+    finally:
+        runtime.close()
+
+
 @pytest.mark.parametrize("outcome", ["success", "failure", "duplicate", "stale", "delayed", "unknown"])
 def test_event_factor_changes_domain_state_and_receipt(outcome, tmp_path):
     registration = _registration("file_transform")

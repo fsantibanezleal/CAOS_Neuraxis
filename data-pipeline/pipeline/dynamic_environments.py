@@ -84,6 +84,8 @@ class DynamicFamilyEnvironment:
         self.domain = registration.blueprint.domain
         self.workspace = runtime.workspace.resolve(strict=True)
         self._lock = threading.RLock()
+        self._execution_gate_lock = threading.Lock()
+        self._execution_gate: dict[str, Any] | None = None
         self._http_lock = threading.Lock()
         self._roles = dict(scenario.public_state["resource_roles"])
         self._resource_paths = {
@@ -95,6 +97,7 @@ class DynamicFamilyEnvironment:
         self._oracle = dict(scenario.oracle)
         self._events: list[dict[str, Any]] = []
         self._event_sequence = 0
+        self._effect_count = 0
         self._observations = 0
         self._terminal = False
         self._closed = False
@@ -180,6 +183,9 @@ class DynamicFamilyEnvironment:
                 return declared_access
 
             def execute(_args: dict[str, Any], cancelled: threading.Event, operation=action_id) -> EffectReceipt:
+                effect_index = self._effect_count
+                self._effect_count += 1
+                self._wait_for_scheduled_execution_event(effect_index)
                 return self._execute(operation, cancelled)
 
             def fingerprint(resource_id: str) -> str:
@@ -238,6 +244,50 @@ class DynamicFamilyEnvironment:
 
     def _workflow(self) -> dict[str, Any]:
         return json.loads(self._workflow_path.read_text(encoding="utf-8"))
+
+    def arm_scheduled_execution_event(self, event: ScheduledEvent, timeout_seconds: float) -> None:
+        """Hold an admitted effect at its start until its preregistered event arrives."""
+        if event.timing != "during_execution" or not (0 <= event.action_index < len(self.scenario.public_actions)):
+            raise ValueError("execution event is outside the scenario's admitted action window")
+        expected = self.scenario.event
+        if event.event_id != expected["event_id"] or event.action_index != expected["action_index"]:
+            raise ValueError("execution event differs from the scenario's bound intervention")
+        if not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0:
+            raise ValueError("execution event wait must have a positive episode deadline")
+        gate = {
+            "event_id": event.event_id,
+            "action_index": event.action_index,
+            "timeout_seconds": float(timeout_seconds),
+            "effect_started": threading.Event(),
+            "event_applied": threading.Event(),
+        }
+        with self._execution_gate_lock:
+            if self._execution_gate is not None:
+                raise RuntimeError("an execution event window is already armed")
+            self._execution_gate = gate
+
+    def wait_for_scheduled_execution_window(self, event_id: str, timeout_seconds: float) -> bool:
+        with self._execution_gate_lock:
+            gate = self._execution_gate
+            if gate is None or gate["event_id"] != event_id:
+                raise ValueError("execution event window is not armed")
+        return gate["effect_started"].wait(timeout_seconds)
+
+    def complete_scheduled_execution_event(self, event_id: str) -> None:
+        with self._execution_gate_lock:
+            gate = self._execution_gate
+            if gate is not None and gate["event_id"] == event_id:
+                gate["event_applied"].set()
+                self._execution_gate = None
+
+    def _wait_for_scheduled_execution_event(self, action_index: int) -> None:
+        with self._execution_gate_lock:
+            gate = self._execution_gate
+        if gate is None or gate["action_index"] != action_index:
+            return
+        gate["effect_started"].set()
+        if not gate["event_applied"].wait(gate["timeout_seconds"]):
+            raise TimeoutError("scheduled event did not reach the active effect window")
 
     def _save_workflow(self, value: dict[str, Any]) -> None:
         _atomic_json(self._workflow_path, value)
