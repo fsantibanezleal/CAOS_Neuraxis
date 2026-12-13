@@ -16,6 +16,7 @@ from typing import Any
 from pipeline.dynamic_control import CONFIG_PATH, protocol_digest
 from pipeline.dynamic_families import factorial_scenarios, family_registry
 from pipeline.dynamic_runner import DynamicEpisodeRunner, RunBudget, load_record
+from pipeline.validation_selection import select_validation_baseline
 
 INVENTORY_SCHEMA = "neuraxis.pilot-inventory.v1"
 _DIGEST = re.compile(r"^[a-f0-9]{64}$")
@@ -53,6 +54,9 @@ def validate_pilot_inventory(
     *,
     records_root: str | Path,
     scenario_key_path: str | Path,
+    validation_inventory_path: str | Path,
+    validation_records_root: str | Path,
+    validation_scenario_key_path: str | Path,
 ) -> ValidatedPilotPairs:
     """Verify full paired pilot matrix and every referenced episode receipt."""
     inventory_file = _outside_repository(Path(inventory_path), "pilot inventory")
@@ -63,7 +67,7 @@ def validate_pilot_inventory(
     expected_fields = {
         "schema", "protocol_sha256", "split", "seed_start", "seed_replicates",
         "scenario_key_sha256", "baseline_condition_id", "candidate_condition_id",
-        "validation_selection_sha256", "pairs",
+        "validation_selection_sha256", "validation_selection_receipt", "pairs",
     }
     if not isinstance(inventory, dict) or set(inventory) != expected_fields:
         raise ValueError("pilot inventory does not match the required versioned schema")
@@ -77,8 +81,6 @@ def validate_pilot_inventory(
     candidate_id = inventory["candidate_condition_id"]
     if baseline_id not in baseline_ids or candidate_id != "M12_OUTCOME_AWARE":
         raise ValueError("pilot comparison must use a registered validation baseline and the proposed candidate")
-    if not isinstance(inventory["validation_selection_sha256"], str) or not _DIGEST.fullmatch(inventory["validation_selection_sha256"]):
-        raise ValueError("pilot inventory must bind the validation-only baseline selection receipt")
     seed_start = inventory["seed_start"]
     seed_replicates = inventory["seed_replicates"]
     if type(seed_start) is not int or seed_start < 0 or type(seed_replicates) is not int or seed_replicates < 10:
@@ -86,6 +88,45 @@ def validate_pilot_inventory(
     scenario_key = key_file.read_bytes()
     if len(scenario_key) < 32 or hashlib.sha256(scenario_key).hexdigest() != inventory["scenario_key_sha256"]:
         raise ValueError("pilot scenario key is missing, short, or differs from its commitment")
+    selection_digest = inventory["validation_selection_sha256"]
+    selection_ref = inventory["validation_selection_receipt"]
+    if not isinstance(selection_digest, str) or not _DIGEST.fullmatch(selection_digest):
+        raise ValueError("pilot inventory must bind the validation-only baseline selection receipt")
+    if not isinstance(selection_ref, dict) or set(selection_ref) != {"path", "sha256"} or not _DIGEST.fullmatch(str(selection_ref.get("sha256"))):
+        raise ValueError("pilot inventory must reference the full external validation-selection receipt")
+    selection_path = _record_path(root, selection_ref["path"])
+    selection_bytes = selection_path.read_bytes()
+    if hashlib.sha256(selection_bytes).hexdigest() != selection_ref["sha256"]:
+        raise ValueError("validation-selection receipt file digest differs from its inventory reference")
+    selection_receipt = json.loads(selection_bytes)
+    if not isinstance(selection_receipt, dict):
+        raise ValueError("validation-selection receipt must be a JSON object")
+    receipt_payload = dict(selection_receipt)
+    receipt_sha256 = receipt_payload.pop("sha256", None)
+    receipt_canonical = json.dumps(receipt_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    if (
+        receipt_sha256 != hashlib.sha256(receipt_canonical).hexdigest()
+        or selection_digest != receipt_sha256
+        or selection_receipt.get("schema") != "neuraxis.validation-selection-receipt.v1"
+        or selection_receipt.get("protocol_sha256") != protocol_digest()
+        or selection_receipt.get("split") != "validation"
+        or selection_receipt.get("selection_status") != "selected"
+        or selection_receipt.get("selected_baseline_condition_id") != baseline_id
+        or not _DIGEST.fullmatch(str(selection_receipt.get("inventory_sha256")))
+        or not _DIGEST.fullmatch(str(selection_receipt.get("evidence_sha256")))
+    ):
+        raise ValueError("validation-selection receipt does not recompute to the pilot baseline and protocol")
+    recomputed_selection = select_validation_baseline(
+        validation_inventory_path,
+        records_root=validation_records_root,
+        scenario_key_path=validation_scenario_key_path,
+    )
+    if (
+        recomputed_selection.get("sha256") != selection_digest
+        or recomputed_selection.get("selected_baseline_condition_id") != baseline_id
+        or recomputed_selection.get("selection_status") != "selected"
+    ):
+        raise ValueError("raw validation evidence does not reproduce the pilot inventory comparator receipt")
 
     registrations = tuple(row for row in family_registry() if row.split == "pilot")
     expected_scenarios = {}

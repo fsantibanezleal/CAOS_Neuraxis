@@ -65,7 +65,7 @@
       "exclude_if_contract_violation_rate_gt": 0.005,
       "sort_order": [
         "verified_success_rate_desc",
-        "median_critical_path_latency_ms_asc",
+        "median_episode_wall_ms_asc",
         "condition_id_asc"
       ],
       "if_no_eligible_baseline": "study_inconclusive_no_positive_h1_claim"

@@ -12,11 +12,29 @@ from pipeline.dynamic_families import (
     family_registry,
     factorial_scenarios,
     generate_scenario,
+    validation_factorial_scenarios,
     validate_registry,
     validate_scenario,
 )
 
 TEST_ONLY_SCENARIO_KEY = b"dynamic-family-test-key-not-evidence-32bytes"
+
+
+def test_adversarial_validation_factorial_is_keyed_complete_and_separate_from_pilot_generation():
+    registration = next(row for row in family_registry() if row.split == "validation")
+    first = validation_factorial_scenarios(registration, seed_start=31, seed_replicates=10, scenario_key=TEST_ONLY_SCENARIO_KEY)
+    second = validation_factorial_scenarios(registration, seed_start=31, seed_replicates=10, scenario_key=TEST_ONLY_SCENARIO_KEY)
+    changed_key = validation_factorial_scenarios(
+        registration, seed_start=31, seed_replicates=10, scenario_key=b"alternate-validation-test-key-32bytes"
+    )
+    assert len(first) == len(second) == 540
+    assert [row.composition_id for row in first] == [row.composition_id for row in second]
+    assert [row.composition_id for row in first] != [row.composition_id for row in changed_key]
+    assert all(row.split == "validation" for row in first)
+    for seed in range(31, 41):
+        block = [row for row in first if row.seed == seed]
+        assert len(block) == 54
+        assert len({(row.event_timing, row.outcome_type, row.dependency_relation) for row in block}) == 54
 
 
 def test_adversarial_registry_has_disjoint_families_and_schemas_for_all_splits():

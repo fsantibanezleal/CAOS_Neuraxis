@@ -524,3 +524,40 @@ def factorial_scenarios(
             raise RuntimeError("a matched pilot seed block does not cover all intervention cells")
     return tuple(rows)
 
+
+def validation_factorial_scenarios(
+    registration: FamilyRegistration,
+    *,
+    seed_start: int,
+    seed_replicates: int,
+    scenario_key: bytes,
+) -> tuple[ScenarioSpec, ...]:
+    """Build independently keyed, randomized 54-cell validation blocks."""
+    if registration.split != "validation":
+        raise ValueError("validation factorial generation requires a validation-family registration")
+    if type(seed_start) is not int or seed_start < 0:
+        raise ValueError("validation seed_start must be a nonnegative integer")
+    if type(seed_replicates) is not int or seed_replicates < 10:
+        raise ValueError("validation factorial requires at least ten seed replicates")
+    if not isinstance(scenario_key, bytes) or len(scenario_key) < 32:
+        raise ValueError("validation scenario generation requires a 256-bit external key")
+    factorial = list(itertools.product(EVENT_TIMINGS, OUTCOME_TYPES, DEPENDENCY_RELATIONS))
+    rows = []
+    for replicate in range(seed_replicates):
+        seed = seed_start + replicate
+        randomization_key = hmac.new(scenario_key, f"{registration.family_id}:validation-block:{seed}".encode(), hashlib.sha256).digest()
+        randomized_factorial = sorted(
+            factorial,
+            key=lambda cell: hmac.new(randomization_key, json.dumps(cell, separators=(",", ":")).encode(), hashlib.sha256).digest(),
+        )
+        for timing, outcome, relation in randomized_factorial:
+            rows.append(generate_scenario(registration, seed=seed, event_timing=timing, outcome_type=outcome, dependency_relation=relation, scenario_key=scenario_key))
+    expected = 54 * seed_replicates
+    if len(rows) != expected or len({row.composition_id for row in rows}) != expected:
+        raise RuntimeError("randomized validation factorial has missing or colliding scenario identities")
+    for replicate in range(seed_replicates):
+        block = rows[replicate * 54 : (replicate + 1) * 54]
+        if {row.seed for row in block} != {seed_start + replicate} or len({(row.event_timing, row.outcome_type, row.dependency_relation) for row in block}) != 54:
+            raise RuntimeError("a validation seed block does not cover all intervention cells")
+    return tuple(rows)
+

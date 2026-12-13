@@ -31,13 +31,18 @@ def test_adversarial_pilot_power_rejects_unreplicated_inventory_before_reading_r
         "baseline_condition_id": "M01",
         "candidate_condition_id": "M12_OUTCOME_AWARE",
         "validation_selection_sha256": "a" * 64,
+        "validation_selection_receipt": {"path": "selection.json", "sha256": "b" * 64},
         "pairs": [],
     }
     inventory_path = tmp_path / "pilot-inventory.json"
     inventory_path.write_text(json.dumps(inventory), encoding="utf-8")
 
     with pytest.raises(ValueError, match="at least ten replicates"):
-        validate_pilot_inventory(inventory_path, records_root=records_root, scenario_key_path=key_path)
+        validate_pilot_inventory(
+            inventory_path, records_root=records_root, scenario_key_path=key_path,
+            validation_inventory_path=inventory_path, validation_records_root=records_root,
+            validation_scenario_key_path=key_path,
+        )
 
 
 def test_pilot_power_accepts_complete_hashed_matched_receipts_when_sources_replay(tmp_path, monkeypatch):
@@ -109,6 +114,19 @@ def test_pilot_power_accepts_complete_hashed_matched_receipts_when_sources_repla
             "dependency_relation": scenario.dependency_relation,
             **refs,
         })
+    selection_receipt = {
+        "schema": "neuraxis.validation-selection-receipt.v1",
+        "protocol_sha256": protocol_digest(),
+        "inventory_sha256": "6" * 64,
+        "evidence_sha256": "7" * 64,
+        "split": "validation",
+        "selected_baseline_condition_id": "M01",
+        "selection_status": "selected",
+    }
+    selection_receipt["sha256"] = digest(selection_receipt)
+    selection_path = records_root / "validation-selection.json"
+    selection_path.write_text(json.dumps(selection_receipt, sort_keys=True), encoding="utf-8")
+    monkeypatch.setattr("pipeline.pilot_power.select_validation_baseline", lambda *args, **kwargs: selection_receipt)
     inventory = {
         "schema": INVENTORY_SCHEMA,
         "protocol_sha256": protocol_digest(),
@@ -118,16 +136,24 @@ def test_pilot_power_accepts_complete_hashed_matched_receipts_when_sources_repla
         "scenario_key_sha256": hashlib.sha256(key).hexdigest(),
         "baseline_condition_id": "M01",
         "candidate_condition_id": "M12_OUTCOME_AWARE",
-        "validation_selection_sha256": "a" * 64,
+        "validation_selection_sha256": selection_receipt["sha256"],
+        "validation_selection_receipt": {
+            "path": selection_path.name,
+            "sha256": hashlib.sha256(selection_path.read_bytes()).hexdigest(),
+        },
         "pairs": pairs,
     }
     inventory_path = tmp_path / "pilot-inventory.json"
     inventory_path.write_text(json.dumps(inventory), encoding="utf-8")
 
-    validated = validate_pilot_inventory(inventory_path, records_root=records_root, scenario_key_path=key_path)
+    validated = validate_pilot_inventory(
+        inventory_path, records_root=records_root, scenario_key_path=key_path,
+        validation_inventory_path=inventory_path, validation_records_root=records_root,
+        validation_scenario_key_path=key_path,
+    )
 
     assert len(validated.rows) == 8
     assert validated.families == 8
     assert validated.baseline_condition_id == "M01"
     assert validated.candidate_condition_id == "M12_OUTCOME_AWARE"
-    assert validated.validation_selection_sha256 == "a" * 64
+    assert validated.validation_selection_sha256 == selection_receipt["sha256"]
