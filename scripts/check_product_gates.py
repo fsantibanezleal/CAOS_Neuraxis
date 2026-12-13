@@ -54,6 +54,7 @@ def main() -> int:
         ("template residue", [PY, "scripts/check_template_residue.py"]),
         ("contract and adversarial tests", [PY, "-m", "pytest", "tests/contracts", "tests/adversarial", "-q"]),
         ("notebook structure", [PY, "scripts/check_notebooks.py"]),
+        ("notebook artifact quality", [PY, "scripts/check_notebook_quality.py"]),
         ("notebook content depth and coverage", [PY, "scripts/check_notebook_depth.py", "."]),
         ("reader-facing method names", [PY, "scripts/check_internal_names.py"]),
         ("notebook execution and output freshness", [PY, "scripts/run_notebooks.py", "--check", "--tmp", notebook_temp]),

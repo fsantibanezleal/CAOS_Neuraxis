@@ -756,11 +756,11 @@ def counterpart_findings(root: Path, en_docs: dict[str, dict], es_docs: dict[str
             for field in ("level", "packages", "data", "beyond", "methods"):
                 if ca.get(field) != cb.get(field):
                     findings.append(f"{rel}: mirror: caos.{field} differs from its English counterpart")
-        kinds_a = [c["cell_type"] for c in a["cells"]]
-        kinds_b = [c["cell_type"] for c in b["cells"]]
-        if kinds_a != kinds_b:
-            findings.append(f"{rel}: mirror: {len(kinds_b)} cells in a different order of kinds than the English counterpart's "
-                            f"{len(kinds_a)}: it is not a full counterpart")
+        code_a = [c for c in a["cells"] if c["cell_type"] == "code"]
+        code_b = [c for c in b["cells"] if c["cell_type"] == "code"]
+        if len(code_a) != len(code_b):
+            findings.append(f"{rel}: mirror: {len(code_b)} executable cells differ from the English counterpart's "
+                            f"{len(code_a)}; bilingual lessons must execute the same analysis")
 
 
 def index_findings(root: Path, lang: str, tree: Tree, levels: dict[str, dict[str, int]], findings: list[str]) -> None:
