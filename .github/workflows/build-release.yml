@@ -21,6 +21,7 @@ jobs:
       - run: python scripts/check_dynamic_runner.py
       - run: python scripts/check_manuscript_depth.py .
       - run: python scripts/check_notebooks.py
+      - run: python scripts/check_notebook_quality.py
       - run: python scripts/check_notebook_depth.py .
       - run: python scripts/check_artifacts.py
       - run: python scripts/check_research.py

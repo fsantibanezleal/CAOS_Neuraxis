@@ -45,6 +45,7 @@ jobs:
       - run: python scripts/check_template_adoption.py
       - run: python scripts/check_tech_matrix.py
       - run: python scripts/check_notebooks.py
+      - run: python scripts/check_notebook_quality.py
       - run: python scripts/check_notebook_depth.py .
       - run: python scripts/check_internal_names.py
       - run: python scripts/check_readme_areas.py
