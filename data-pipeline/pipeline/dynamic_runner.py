@@ -575,6 +575,10 @@ class DynamicEpisodeRunner:
             except Exception as error:
                 with event_lock:
                     event_errors.append({"event_id": event.event_id, "type": type(error).__name__, "message": str(error)[:1000]})
+            finally:
+                complete = getattr(environment, "complete_scheduled_execution_event", None)
+                if callable(complete):
+                    complete(event.event_id)
 
         try:
             reset_for_episode = getattr(policy, "reset_for_episode", None)
@@ -644,7 +648,24 @@ class DynamicEpisodeRunner:
                 threads = []
                 execution_started = time.perf_counter()
                 for event in due_during:
-                    thread = threading.Thread(target=lambda item=event: (time.sleep(item.delay_ms / 1000), apply(item)), daemon=True)
+                    arm = getattr(environment, "arm_scheduled_execution_event", None)
+                    wait_for_window = getattr(environment, "wait_for_scheduled_execution_window", None)
+                    if callable(arm) and callable(wait_for_window):
+                        arm(event, max(0.001, deadline - time.perf_counter()))
+
+                    def fire(item: ScheduledEvent = event) -> None:
+                        if callable(wait_for_window) and not wait_for_window(item.event_id, max(0.001, deadline - time.perf_counter())):
+                            with event_lock:
+                                event_errors.append({"event_id": item.event_id, "type": "TimeoutError", "message": "effect did not enter its scheduled event window"})
+                            complete = getattr(environment, "complete_scheduled_execution_event", None)
+                            if callable(complete):
+                                complete(item.event_id)
+                            return
+                        if item.delay_ms:
+                            time.sleep(item.delay_ms / 1000)
+                        apply(item)
+
+                    thread = threading.Thread(target=fire, daemon=True)
                     thread.start()
                     threads.append(thread)
                     fired.add(event.event_id)
@@ -673,7 +694,7 @@ class DynamicEpisodeRunner:
                     failure = {"phase": "schedule", "type": "EventOrderDrift", "message": "during_execution intervention was applied outside the native effect interval"}
                     status = "event_order_drift"
                 effects.append(receipt)
-                decisions.append({"sequence": len(decisions), "observation_sha256": hashlib.sha256(observation_wire).hexdigest(), "decision": decision.to_dict(), "policy_ms": policy_ms, "execution_ms": execution_ms, "effect_receipt_index": len(effects) - 1})
+                decisions.append({"sequence": len(decisions), "observation_sha256": hashlib.sha256(observation_wire).hexdigest(), "decision": decision.to_dict(), "policy_ms": policy_ms, "execution_ms": execution_ms, "execution_start_ms": execution_start_ms, "execution_finish_ms": execution_finish_ms, "effect_receipt_index": len(effects) - 1})
                 trace.append({"action_index": action_index, "observation": json.loads(observation_wire), "decision": decision.to_dict(), "receipt": receipt})
                 if status in {"broker_rejected", "event_timeout"}:
                     break
