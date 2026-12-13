@@ -448,7 +448,11 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def build_report(output_root: Path, base_seed: int = BASE_SEED) -> dict[str, Any]:
+def build_report(
+    output_root: Path,
+    base_seed: int = BASE_SEED,
+    checkpoint_path: Path | None = None,
+) -> dict[str, Any]:
     registrations = [row for row in family_registry() if row.split == "validation"]
     if len(registrations) != 8 or {row.blueprint.domain for row in registrations} != set(SAFE_ACTIONS):
         raise RuntimeError("resource benchmark requires exactly eight validation-domain registrations")
@@ -458,15 +462,69 @@ def build_report(output_root: Path, base_seed: int = BASE_SEED) -> dict[str, Any
     all_rows: list[dict[str, Any]] = []
     by_domain_rows: dict[str, list[dict[str, Any]]] = {row.blueprint.domain: [] for row in registrations}
     execution_plan = [
-        (registration, cell, base_seed + family_index)
+        (registration, cell, base_seed + family_index, generate_scenario(
+            registration,
+            seed=base_seed + family_index,
+            event_timing=cell[0],
+            outcome_type=cell[1],
+            dependency_relation=cell[2],
+        ).composition_id)
         for family_index, registration in enumerate(sorted(registrations, key=lambda row: row.blueprint.domain))
         for cell in FACTORIAL
     ]
     randomizer.shuffle(execution_plan)
-    for registration, cell, seed in execution_plan:
-        row = run_case(registration, cell, seed, output_root, source_hashes, runtime_sha256)
-        by_domain_rows[registration.blueprint.domain].append(row)
-        all_rows.append(row)
+    checkpoint_metadata = {
+        "schema_version": 1,
+        "protocol_id": "NXR-DYN-RB-001",
+        "base_seed": base_seed,
+        "randomization_seed": RANDOMIZATION_SEED,
+        "source_sha256": source_hashes,
+        "native_runtime_sha256": runtime_sha256,
+    }
+    cached_rows: dict[str, dict[str, Any]] = {}
+    checkpoint_metadata_path = checkpoint_path.with_suffix(checkpoint_path.suffix + ".meta.json") if checkpoint_path else None
+    if checkpoint_path:
+        checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+        if checkpoint_path.exists():
+            if not checkpoint_metadata_path or not checkpoint_metadata_path.exists():
+                raise RuntimeError("workload checkpoint is missing its metadata; choose a new checkpoint path")
+            if json.loads(checkpoint_metadata_path.read_text(encoding="utf-8")) != checkpoint_metadata:
+                raise RuntimeError("workload checkpoint does not match the current source, runtime or seed")
+            for line in checkpoint_path.read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                composition_id = row.get("composition_id")
+                if composition_id in cached_rows:
+                    raise RuntimeError("workload checkpoint contains duplicate scenario rows")
+                cached_rows[composition_id] = row
+        elif checkpoint_metadata_path and checkpoint_metadata_path.exists():
+            raise RuntimeError("workload checkpoint metadata exists without its row file")
+        else:
+            temporary_metadata = checkpoint_metadata_path.with_suffix(checkpoint_metadata_path.suffix + ".pending")
+            temporary_metadata.write_text(json.dumps(checkpoint_metadata, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+            temporary_metadata.replace(checkpoint_metadata_path)
+
+    plan_ids = {composition_id for _, _, _, composition_id in execution_plan}
+    if set(cached_rows) - plan_ids:
+        raise RuntimeError("workload checkpoint contains rows outside the planned design")
+    checkpoint_stream = checkpoint_path.open("a", encoding="utf-8") if checkpoint_path else None
+    try:
+        for index, (registration, cell, seed, composition_id) in enumerate(execution_plan, start=1):
+            row = cached_rows.get(composition_id)
+            if row is None:
+                row = run_case(registration, cell, seed, output_root, source_hashes, runtime_sha256)
+                if row["composition_id"] != composition_id:
+                    raise RuntimeError("workload scenario identity changed during execution")
+                if checkpoint_stream:
+                    checkpoint_stream.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+                    checkpoint_stream.flush()
+                    os.fsync(checkpoint_stream.fileno())
+            if index % 12 == 0 or index == len(execution_plan):
+                print(f"dynamic workload progress {index}/{len(execution_plan)}; domain={registration.blueprint.domain}", flush=True)
+            by_domain_rows[registration.blueprint.domain].append(row)
+            all_rows.append(row)
+    finally:
+        if checkpoint_stream:
+            checkpoint_stream.close()
     by_domain = {
         domain: summarize(rows)
         for domain, rows in sorted(by_domain_rows.items())
@@ -533,17 +591,24 @@ def main() -> int:
         default=os.environ.get("NEURAXIS_TEMP_ROOT"),
         help="explicit scratch root (defaults to NEURAXIS_TEMP_ROOT; never uses the OS temp directory)",
     )
+    parser.add_argument("--checkpoint", type=Path, help="persistent per-scenario checkpoint path under the configured data root")
+    parser.add_argument("--resume", action="store_true", help="resume only when a matching checkpoint exists")
     args = parser.parse_args()
     if type(args.seed) is not int or args.seed < 0:
         parser.error("--seed must be a nonnegative integer")
     if args.scratch is None:
         parser.error("provide --scratch or set NEURAXIS_TEMP_ROOT to the device data-root temp directory")
     args.scratch.mkdir(parents=True, exist_ok=True)
+    checkpoint = args.checkpoint or args.scratch / "neuraxis-dynamic-workload-checkpoint.jsonl"
+    if checkpoint.exists() and not args.resume:
+        parser.error("checkpoint exists; pass --resume or choose a different --checkpoint path")
     with tempfile.TemporaryDirectory(prefix="neuraxis-dynamic-workload-", dir=args.scratch) as temporary:
-        report = build_report(Path(temporary), args.seed)
+        report = build_report(Path(temporary), args.seed, checkpoint)
     encoded = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(encoded, encoding="utf-8")
+    checkpoint.unlink(missing_ok=True)
+    checkpoint.with_suffix(checkpoint.suffix + ".meta.json").unlink(missing_ok=True)
     print(json.dumps({
         "output": str(args.output),
         "report_sha256": report["report_sha256"],
