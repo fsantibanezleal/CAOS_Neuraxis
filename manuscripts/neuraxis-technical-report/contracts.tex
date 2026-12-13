@@ -6,7 +6,7 @@ This boundary establishes the identity a reader sees and binds that identity to 
 Table~\ref{tab:contract-fields-product_metadata} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: fail metadata validation; never infer public identity or stage ownership. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the product-metadata boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-product_metadata}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -40,7 +40,7 @@ The index is the closed-world inventory for the core experiment. Its method, cas
 Table~\ref{tab:contract-fields-canonical_index} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: block evidence views and fail closed. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the canonical-index boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-canonical_index}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -66,7 +66,7 @@ An episode is the smallest persisted unit that connects a task identity to decis
 Table~\ref{tab:contract-fields-canonical_episode} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: preserve denominator and report unavailable evidence. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the canonical-episode boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-canonical_episode}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -96,7 +96,7 @@ This index defines a held-out composition lane whose operation names and task ar
 Table~\ref{tab:contract-fields-semantic_transfer} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: show transfer as unavailable and never pool it. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the semantic-transfer boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-semantic_transfer}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -121,7 +121,7 @@ Each record represents one executed held-out composition case under the transfer
 Table~\ref{tab:contract-fields-semantic_transfer_episode} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: mark the episode unavailable and preserve index denominator. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the semantic-transfer-episode boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-semantic_transfer_episode}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -151,7 +151,7 @@ This aggregate is recomputed from the separately indexed transfer episodes and c
 Table~\ref{tab:contract-fields-semantic_transfer_report} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: suppress aggregate claims and mark transfer unavailable. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the semantic-transfer-report boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-semantic_transfer_report}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -180,7 +180,7 @@ The lineage record identifies source code, native binary, model checkpoint, expe
 Table~\ref{tab:contract-fields-semantic_transfer_lineage} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: fail lineage verification; mark the run unverified; do not present it as reproducible. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the semantic-transfer-lineage boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-semantic_transfer_lineage}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -210,7 +210,7 @@ The persisted artifact stores held-out routing predictions and their split defin
 Table~\ref{tab:contract-fields-semantic_routing} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: disable routing claims and show unavailable. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the semantic-routing boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-semantic_routing}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -236,7 +236,7 @@ The index names each bounded native operation run and the engine and policy unde
 Table~\ref{tab:contract-fields-operation_study_index} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: disable study summary; do not synthesize runs. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the operation-study-index boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-operation_study_index}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -260,7 +260,7 @@ A detail file contains the task scope, engine, policy, status, disposition, inpu
 Table~\ref{tab:contract-fields-operation_study_detail} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: mark that run unavailable; preserve other run evidence. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the operation-study-detail boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-operation_study_detail}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -293,7 +293,7 @@ This response envelope distinguishes accepted, running, completed, failed, cance
 Table~\ref{tab:contract-fields-operations_api} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: return typed unavailable response; no implicit retry/effect. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the operations-api boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-operations_api}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -316,7 +316,7 @@ This boundary binds an authenticated workspace identity to an explicit registrat
 Table~\ref{tab:contract-fields-workspace_authority} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: deny authority and require explicit registration. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the workspace-authority boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-workspace_authority}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -340,7 +340,7 @@ Readiness is derived from the contract catalog and repository paths rather than 
 Table~\ref{tab:contract-fields-product_readiness} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: fail release gate; no readiness defaults. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the product-readiness boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-product_readiness}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -357,14 +357,14 @@ Table~\ref{tab:contract-fields-product_readiness} enumerates the schema's top-le
 
 
 \subsection{Contract boundary: static-release}\label{sec:contract-static_release}
-The static-release boundary uses schema revision 1.0.0 and is owned by Release maintainers. Its purpose is Exact static release file set, hashes, product version and source revision. The schema at \texttt{static-release.schema.json} governs the persisted representation; its source document is \texttt{package\_\allowbreak{}static.py}; \texttt{deploy\_\allowbreak{}static.py}; \texttt{test\_\allowbreak{}static\_\allowbreak{}deploy.py}, produced by \texttt{package\_\allowbreak{}static.py} and consumed by \texttt{deploy\_\allowbreak{}static.py}. The executable validator is \texttt{test\_\allowbreak{}static\_\allowbreak{}deploy.py}. Producer and consumer coverage is exercised by \texttt{test\_\allowbreak{}contract\_\allowbreak{}boundaries.py} and \texttt{test\_\allowbreak{}contract\_\allowbreak{}boundaries.py}; provider substitution is checked by \texttt{test\_\allowbreak{}contract\_\allowbreak{}boundaries.py}. These checks exercise the declared boundary but do not establish the truth of scientific outcomes.
+The static-release boundary uses schema revision 1.0.0 and is owned by Release maintainers. It binds the exact release file set, hashes, product version, and source revision. The \texttt{static-release.schema.json} schema is written by \texttt{package\_\allowbreak{}static.py}; \texttt{deploy\_\allowbreak{}static.py} consumes it, and \texttt{test\_\allowbreak{}static\_\allowbreak{}deploy.py} validates the deployment contract. The producer, consumer, and substitution boundary are exercised by \texttt{test\_\allowbreak{}contract\_\allowbreak{}boundaries.py}. These checks exercise the declared boundary but do not establish the truth of scientific outcomes.
 
 The release manifest binds a product version and source revision to the exact set of published files and their hashes. Packaging verifies that set before deployment, and the installer checks it before atomically switching the current release. A missing or altered file blocks the new release while leaving the prior known release intact. This boundary is distinct from the research index: static packaging proves byte identity and release coherence, not that the scientific outcomes are correct.
 
 Table~\ref{tab:contract-fields-static_release} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: refuse publish and preserve last known release. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the static-release boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-static_release}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -387,7 +387,7 @@ The persisted artifact captures the adopted template version together with requi
 Table~\ref{tab:contract-fields-template_adoption} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: fail adoption gate and report exact missing evidence. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the template-adoption boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-template_adoption}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -410,7 +410,7 @@ This schema accepts several declared checkpoint and training-record shapes becau
 Table~\ref{tab:contract-fields-model_checkpoint_metadata} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: disable the affected learned method and report its absent checkpoint metadata. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the model-checkpoint-metadata boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-model_checkpoint_metadata}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -437,8 +437,8 @@ The adequacy record quantifies whether repeated benchmark cells provide varying 
 Table~\ref{tab:contract-fields-benchmark_adequacy} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: mark benchmark-adequacy evidence unavailable. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
-\caption{Schema fields and declared constraints for the benchmark-adequacy boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-benchmark_adequacy}\\
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
+\caption{Schema fields, types, presence requirements, and declared constraints for the benchmark-adequacy contract in the current product catalog.}\label{tab:contract-fields-benchmark_adequacy}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
 \caption*{benchmark-adequacy schema fields continued}\\\toprule Field & JSON type & Presence & Constraint or unit\\\midrule
@@ -466,7 +466,7 @@ The persisted artifact identifies the code and native executable, checkpoint set
 Table~\ref{tab:contract-fields-core_experiment_lineage} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: mark lineage unverified and disable reproducibility claims. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the core-experiment-lineage boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-core_experiment_lineage}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -496,7 +496,7 @@ The aggregate report joins the core and transfer lanes with ablations, paired me
 Table~\ref{tab:contract-fields-research_report} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: hide aggregate conclusions and show evidence unavailable. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the research-report boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-research_report}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -531,7 +531,7 @@ This contract defines the prospective dynamic runner's per-condition evidence re
 Table~\ref{tab:contract-fields-dynamic_episode_evidence} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: block evaluation and mark dynamic evidence unavailable. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the dynamic-episode-evidence boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-dynamic_episode_evidence}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -545,7 +545,7 @@ Table~\ref{tab:contract-fields-dynamic_episode_evidence} enumerates the schema's
 \texttt{budget\_\allowbreak{}sha256} & object; digest & required & No unit or numeric range is imposed at this field; structural checks apply. \\
 \texttt{schedule\_\allowbreak{}sha256} & object; digest & required & No unit or numeric range is imposed at this field; structural checks apply. \\
 \texttt{lineage} & object & required & No unit or numeric range is imposed at this field; structural checks apply. \\
-\texttt{status} & string enum: verified\_success, verified\_failure, running, deadline\_exceeded, tool\_call\_budget\_exceeded, policy\_call\_budget\_exceeded, observation\_budget\_exceeded, policy\_error, abstained, broker\_rejected, event\_timeout, event\_order\_drift, event\_error, effect\_effect\_unknown, effect\_failed\_verified, effect\_cancelled\_verified, missing\_scheduled\_events, runner\_error, close\_error, policy\_close\_error & required & one of verified\_success, verified\_failure, running, deadline\_exceeded, tool\_call\_budget\_exceeded, policy\_call\_budget\_exceeded, observation\_budget\_exceeded, policy\_error, abstained, broker\_rejected, event\_timeout, event\_order\_drift, event\_error, effect\_effect\_unknown, effect\_failed\_verified, effect\_cancelled\_verified, missing\_scheduled\_events, runner\_error, close\_error, policy\_close\_error \\
+\texttt{status} & string enumeration & required & one of \texttt{verified\_\allowbreak{}success}, \texttt{verified\_\allowbreak{}failure}, \texttt{running}, \texttt{deadline\_\allowbreak{}exceeded}, \texttt{tool\_\allowbreak{}call\_\allowbreak{}budget\_\allowbreak{}exceeded}, \texttt{policy\_\allowbreak{}call\_\allowbreak{}budget\_\allowbreak{}exceeded}, \texttt{observation\_\allowbreak{}budget\_\allowbreak{}exceeded}, \texttt{policy\_\allowbreak{}error}, \texttt{abstained}, \texttt{broker\_\allowbreak{}rejected}, \texttt{event\_\allowbreak{}timeout}, \texttt{event\_\allowbreak{}order\_\allowbreak{}drift}, \texttt{event\_\allowbreak{}error}, \texttt{effect\_\allowbreak{}effect\_\allowbreak{}unknown}, \texttt{effect\_\allowbreak{}failed\_\allowbreak{}verified}, \texttt{effect\_\allowbreak{}cancelled\_\allowbreak{}verified}, \texttt{missing\_\allowbreak{}scheduled\_\allowbreak{}events}, \texttt{runner\_\allowbreak{}error}, \texttt{close\_\allowbreak{}error}, \texttt{policy\_\allowbreak{}close\_\allowbreak{}error} \\
 \texttt{success} & boolean & required & No unit or numeric range is imposed at this field; structural checks apply. \\
 \texttt{verification} & object & required & No unit or numeric range is imposed at this field; structural checks apply. \\
 \texttt{failure} & schema-defined & required & No unit or numeric range is imposed at this field; structural checks apply. \\
@@ -571,7 +571,7 @@ This post-hoc analysis scores response selection, event invariants, re-verificat
 Table~\ref{tab:contract-fields-event_response_audit} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: hide the audit and report unavailable evidence. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the event-response-audit boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-event_response_audit}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
@@ -601,7 +601,7 @@ The index binds the exploratory event-response report to its byte digest, source
 Table~\ref{tab:contract-fields-event_response_index} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: missing: hide the audit and report unavailable evidence. For status \texttt{real}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{longtable}{p{.18\linewidth}p{.16\linewidth}p{.09\linewidth}p{.43\linewidth}}
+\begin{longtable}{P{.18\linewidth}P{.16\linewidth}P{.09\linewidth}P{.43\linewidth}}
 \caption{Schema fields and declared constraints for the event-response-index boundary, as defined by the product's versioned contract catalog.}\label{tab:contract-fields-event_response_index}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
