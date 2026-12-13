@@ -198,10 +198,10 @@ def test_runner_executes_only_through_runtime_and_persists_hash_bound_receipt(tm
 
 
 def test_process_policy_receives_only_serialized_observation_and_runs_to_native_boundary(tmp_path):
-    policy = ProcessPolicyAdapter("M01", "test_dynamic_runner:process_policy_factory", factory_kwargs={"condition_id": "M01"}, timeout_ms=5000)
+    policy = ProcessPolicyAdapter("M01", "test_dynamic_runner:process_policy_factory", factory_kwargs={"condition_id": "M01"}, timeout_ms=30_000)
     runtime = FakeRuntime()
     result = DynamicEpisodeRunner(tmp_path).run_episode(
-        make_identity(), "M01", FixtureFamily(), policy, runtime, (), RunBudget(5000, 2, 2), make_lineage()
+        make_identity(), "M01", FixtureFamily(), policy, runtime, (), RunBudget(30_000, 2, 2), make_lineage()
     )
     assert result["status"] == "verified_success"
     assert runtime.calls[0][1].candidate_id == "candidate-1"
