@@ -25,12 +25,9 @@ def test_spanish_figure_interpretation_rebuild_is_idempotent(tmp_path: Path) -> 
     repeated_caption = (
         "El gráfico 1, nivel 1, resume admisión por guardas y finalización verificada "
         "para C01 en el estudio de efectos de archivo registrados y carreras de "
-        "revisiones obsoletas. Para el gráfico 1 de nivel 1, el denominador de efectos "
-        "de archivo registrados y carreras de revisiones obsoletas contiene los episodios "
-        "C01 cargados arriba y verificados con hashes del manifiesto; conserva los fallos. "
-        "Los casos diseñados C01 del gráfico 1 de nivel 1 no estiman incidentes reales "
-        "ni rendimiento en software inédito. Lee el gráfico junto con la traza y la "
-        "poscondición verificada antes de atribuir una mejora al controlador."
+        "revisiones obsoletas. El denominador contiene episodios verificados y conserva "
+        "los fallos. Los casos diseñados no estiman incidentes reales ni el rendimiento "
+        "en software inédito."
     )
     notebook = {
         "cells": [
@@ -59,7 +56,11 @@ def test_spanish_figure_interpretation_rebuild_is_idempotent(tmp_path: Path) -> 
         for cell in first["cells"]
         if cell["cell_type"] == "markdown"
     ]
-    assert sum(text.count("El gráfico 1, nivel 1, resume") for text in first_markdown) == 1
+    assert not any("gráfico 1" in text.lower() for text in first_markdown)
+    assert len(first_markdown) == 2
+    assert "Este panel de nivel 1" in first_markdown[0]
+    assert "En el nivel 1" in first_markdown[1]
+    assert first["cells"][1]["cell_type"] == "code"
 
     LESSONS.enrich_figure_explanations(tmp_path)
     second = json.loads(notebook_path.read_text(encoding="utf-8"))

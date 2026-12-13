@@ -32,6 +32,9 @@ def main() -> int:
         if temp_path == ROOT or ROOT in temp_path.parents:
             parser.error("CAOS_TEMP_ROOT must be outside the repository")
         temp_path.mkdir(parents=True, exist_ok=True)
+    source_env = os.environ.copy()
+    if notebook_temp:
+        source_env.setdefault("NEURAXIS_TEMP_ROOT", notebook_temp)
     source_checks = [
         ("content rules", [PY, "scripts/check_content_standards.py"]),
         ("CI budget", [PY, "scripts/check_ci_budget.py"]),
@@ -54,6 +57,7 @@ def main() -> int:
         ("template residue", [PY, "scripts/check_template_residue.py"]),
         ("contract and adversarial tests", [PY, "-m", "pytest", "tests/contracts", "tests/adversarial", "-q"]),
         ("notebook structure", [PY, "scripts/check_notebooks.py"]),
+        ("notebook artifact quality", [PY, "scripts/check_notebook_quality.py"]),
         ("notebook content depth and coverage", [PY, "scripts/check_notebook_depth.py", "."]),
         ("reader-facing method names", [PY, "scripts/check_internal_names.py"]),
         ("notebook execution and output freshness", [PY, "scripts/run_notebooks.py", "--check", "--tmp", notebook_temp]),
@@ -70,7 +74,7 @@ def main() -> int:
     ]
     if args.scope in {"source", "release"}:
         for label, command in source_checks:
-            run(label, command)
+            run(label, command, env=source_env)
     if args.scope == "source":
         return 0
     frontend = ROOT / "frontend"
