@@ -118,14 +118,28 @@ def _validate_freeze(config: Mapping[str, Any], registry: list[dict[str, str]], 
     except (OSError, json.JSONDecodeError) as error:
         raise ValueError("persisted pilot power-calculation receipt is missing or malformed") from error
     power_plan = power_receipt.get("plan") if isinstance(power_receipt, dict) else None
+    receipt_payload = dict(power_receipt) if isinstance(power_receipt, dict) else {}
+    receipt_sha256 = receipt_payload.pop("sha256", None)
+    baseline_selection = power_receipt.get("validation_selection_sha256") if isinstance(power_receipt, dict) else None
+    baseline_id = power_receipt.get("baseline_condition_id") if isinstance(power_receipt, dict) else None
+    candidate_id = power_receipt.get("candidate_condition_id") if isinstance(power_receipt, dict) else None
+    permitted_baselines = set(config["primary"]["baseline_selection"]["candidate_conditions"])
     if (
         not isinstance(power_plan, dict)
-        or power_receipt.get("sha256") != _canonical_digest(power_plan)
-        or power_receipt.get("sha256") != freeze.get("power_calculation_sha256")
+        or power_receipt.get("schema") != "neuraxis.paired-power-receipt.v1"
+        or power_receipt.get("plan_sha256") != _canonical_digest(power_plan)
+        or receipt_sha256 != _canonical_digest(receipt_payload)
+        or receipt_sha256 != freeze.get("power_calculation_sha256")
         or not _valid_digest(power_receipt.get("pilot_evidence_sha256"))
         or power_receipt.get("pilot_evidence_sha256") != freeze.get("pilot_evidence_sha256")
+        or baseline_id not in permitted_baselines
+        or baseline_id != freeze.get("baseline_condition_id")
+        or candidate_id != "M12_OUTCOME_AWARE"
+        or candidate_id != freeze.get("candidate_condition_id")
+        or not _valid_digest(baseline_selection)
+        or baseline_selection != freeze.get("validation_selection_sha256")
     ):
-        raise ValueError("freeze must match the persisted planner receipt and pilot evidence digest")
+        raise ValueError("freeze must match the persisted planner, pilot evidence, and validation-baseline receipts")
     if freeze.get("compositions_per_family") != freeze.get("power_calculated_compositions_per_family"):
         raise ValueError("sample size must equal the frozen power calculation")
     compositions = freeze.get("compositions_per_family")
@@ -192,8 +206,11 @@ def _validate_freeze(config: Mapping[str, Any], registry: list[dict[str, str]], 
             or reviewer.get("method_registry_sha256") != freeze.get("method_registry_sha256")
             or reviewer.get("power_calculation_sha256") != freeze.get("power_calculation_sha256")
             or reviewer.get("pilot_evidence_sha256") != freeze.get("pilot_evidence_sha256")
+            or reviewer.get("baseline_condition_id") != freeze.get("baseline_condition_id")
+            or reviewer.get("candidate_condition_id") != freeze.get("candidate_condition_id")
+            or reviewer.get("validation_selection_sha256") != freeze.get("validation_selection_sha256")
         ):
-            raise ValueError("reviewers must approve the exact frozen protocol, methods, families, pilot data, and power calculation")
+            raise ValueError("reviewers must approve the exact frozen protocol, methods, families, pilot data, validation-selected baseline, and power calculation")
         if not isinstance(reviewer.get("evidence_url"), str) or not reviewer["evidence_url"].startswith("https://"):
             raise ValueError("reviewer evidence must link to a recorded review")
         reviewer_ids.add(reviewer_id)

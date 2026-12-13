@@ -1,4 +1,4 @@
-"""Create a planning receipt from an explicitly labeled, pilot-only paired JSON file."""
+"""Create a power receipt from external, hash-audited matched pilot episode records."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "data-pipeline"))
 
 from pipeline.power import paired_binary_power_plan  # noqa: E402
 from pipeline.dynamic_control import CONFIG_PATH, CONDITIONS  # noqa: E402
+from pipeline.pilot_power import validate_pilot_inventory  # noqa: E402
 
 
 def protocol_power_parameters() -> dict[str, int | float]:
@@ -38,42 +39,38 @@ def protocol_power_parameters() -> dict[str, int | float]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("pilot_json", type=Path, help="JSON array of paired pilot outcome records")
+    parser.add_argument("pilot_inventory", type=Path, help="external hash-bound NXR-DYN-001 pilot inventory")
+    parser.add_argument("--records-root", type=Path, required=True, help="external directory containing the referenced episode receipts")
+    parser.add_argument("--scenario-key-file", type=Path, required=True, help="external 256-bit pilot scenario key")
     parser.add_argument("--heldout-families", type=int)
     parser.add_argument("--gpu-hours-per-condition-episode", type=float)
     parser.add_argument("--gpu-hour-cap", type=float)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
-    rows = json.loads(args.pilot_json.read_text(encoding="utf-8"))
-    if not isinstance(rows, list) or not rows:
-        parser.error("pilot input must be a nonempty JSON array")
-    seen = set()
-    discordant = 0
-    for row in rows:
-        if (
-            not isinstance(row, dict)
-            or set(row) != {"split", "family_id", "composition_id", "baseline_success", "candidate_success"}
-            or row["split"] != "pilot"
-            or not isinstance(row["family_id"], str)
-            or not isinstance(row["composition_id"], str)
-            or type(row["baseline_success"]) is not bool
-            or type(row["candidate_success"]) is not bool
-        ):
-            parser.error("each row must contain the exact pilot-only paired outcome schema")
-        identity = (row["family_id"], row["composition_id"])
-        if identity in seen:
-            parser.error("pilot family/composition pairs must be unique")
-        seen.add(identity)
-        discordant += row["baseline_success"] != row["candidate_success"]
+    try:
+        pilot = validate_pilot_inventory(
+            args.pilot_inventory,
+            records_root=args.records_root,
+            scenario_key_path=args.scenario_key_file,
+        )
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+        parser.error(f"pilot evidence validation failed: {error}")
+    if not pilot.rows:
+        parser.error("pilot inventory has no matched outcomes")
+    discordant = sum(row["baseline_success"] != row["candidate_success"] for row in pilot.rows)
 
     try:
         protocol_parameters = protocol_power_parameters()
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
         parser.error(f"cannot load the committed NXR-DYN-001 power parameters: {error}")
-    heldout_families = args.heldout_families or int(protocol_parameters["heldout_families"])
+    heldout_families = (
+        int(protocol_parameters["heldout_families"])
+        if args.heldout_families is None
+        else args.heldout_families
+    )
     plan = paired_binary_power_plan(
-        pilot_pairs=len(rows),
+        pilot_pairs=len(pilot.rows),
         pilot_discordant=discordant,
         heldout_families=heldout_families,
         conditions=int(protocol_parameters["conditions"]),
@@ -84,10 +81,17 @@ def main() -> int:
         gpu_hour_cap=args.gpu_hour_cap,
     )
     receipt = {
-        "pilot_evidence_sha256": hashlib.sha256(args.pilot_json.read_bytes()).hexdigest(),
+        "schema": "neuraxis.paired-power-receipt.v1",
+        "pilot_evidence_sha256": pilot.evidence_sha256,
+        "baseline_condition_id": pilot.baseline_condition_id,
+        "candidate_condition_id": pilot.candidate_condition_id,
+        "validation_selection_sha256": pilot.validation_selection_sha256,
+        "pilot_families": pilot.families,
         "plan": json.loads(plan.canonical_json()),
-        "sha256": plan.sha256(),
+        "plan_sha256": plan.sha256(),
     }
+    receipt_bytes = json.dumps(receipt, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    receipt["sha256"] = hashlib.sha256(receipt_bytes).hexdigest()
     rendered = json.dumps(receipt, indent=2, sort_keys=True) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

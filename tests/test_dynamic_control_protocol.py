@@ -37,10 +37,16 @@ def write_power_receipt(path):
     )
     pilot_digest = hashlib.sha256(b"recorded pilot evidence").hexdigest()
     receipt = {
+        "schema": "neuraxis.paired-power-receipt.v1",
         "pilot_evidence_sha256": pilot_digest,
+        "baseline_condition_id": "M01",
+        "candidate_condition_id": "M12_OUTCOME_AWARE",
+        "validation_selection_sha256": hashlib.sha256(b"validation-only selection").hexdigest(),
         "plan": json.loads(plan.canonical_json()),
-        "sha256": plan.sha256(),
+        "plan_sha256": plan.sha256(),
     }
+    canonical = json.dumps(receipt, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    receipt["sha256"] = hashlib.sha256(canonical).hexdigest()
     path.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
     return receipt
 
@@ -61,6 +67,9 @@ def valid_freeze(registry, salt, config, receipt):
             "method_registry_sha256": methods_hash,
             "power_calculation_sha256": power_hash,
             "pilot_evidence_sha256": pilot_hash,
+            "baseline_condition_id": receipt["baseline_condition_id"],
+            "candidate_condition_id": receipt["candidate_condition_id"],
+            "validation_selection_sha256": receipt["validation_selection_sha256"],
             "evidence_url": f"https://github.com/fsantibanezleal/CAOS_Neuraxis/pull/{index}#review",
         }
         for index, reviewer in enumerate(("reviewer-a", "reviewer-b"), start=1)
@@ -75,6 +84,9 @@ def valid_freeze(registry, salt, config, receipt):
         "method_registry_sha256": methods_hash,
         "power_calculation_sha256": power_hash,
         "pilot_evidence_sha256": pilot_hash,
+        "baseline_condition_id": receipt["baseline_condition_id"],
+        "candidate_condition_id": receipt["candidate_condition_id"],
+        "validation_selection_sha256": receipt["validation_selection_sha256"],
         "compositions_per_family": receipt["plan"]["compositions_per_family"],
         "power_calculated_compositions_per_family": receipt["plan"]["compositions_per_family"],
         "policy_fit_split": "train",
@@ -175,7 +187,7 @@ def test_freeze_rejects_fabricated_or_changed_power_receipt_digest(tmp_path, mon
     salt = bytes(range(32))
     freeze = valid_freeze(registry, salt, config, receipt)
     freeze["power_calculation_sha256"] = hashlib.sha256(b"hand-entered digest").hexdigest()
-    with pytest.raises(ValueError, match="persisted planner receipt"):
+    with pytest.raises(ValueError, match="planner, pilot evidence"):
         dynamic.generate_confirmatory_specs(
             config,
             registry,
@@ -183,6 +195,53 @@ def test_freeze_rejects_fabricated_or_changed_power_receipt_digest(tmp_path, mon
             test_salt=salt,
             compositions_per_family=freeze["compositions_per_family"],
         )
+
+
+def test_adversarial_freeze_rejects_baseline_or_validation_selection_receipt_drift(tmp_path, monkeypatch):
+    config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
+    config["confirmatory_generation_authorized"] = True
+    config_path = tmp_path / "dynamic-control.json"
+    protocol_path = tmp_path / "protocol.md"
+    receipt_path = tmp_path / "power-calculation.json"
+    receipt = write_power_receipt(receipt_path)
+    config_path.write_text(json.dumps(config, sort_keys=True), encoding="utf-8")
+    protocol_path.write_text("independently reviewed protocol", encoding="utf-8")
+    monkeypatch.setattr(dynamic, "CONFIG_PATH", config_path)
+    monkeypatch.setattr(dynamic, "PROTOCOL_PATH", protocol_path)
+    monkeypatch.setattr(dynamic, "POWER_RECEIPT_PATH", receipt_path)
+    registry = family_registry()
+    salt = bytes(range(32))
+    freeze = valid_freeze(registry, salt, config, receipt)
+    freeze["baseline_condition_id"] = "FAST_VALIDATION_WINNER"
+    with pytest.raises(ValueError, match="validation-baseline receipts"):
+        dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
+
+    freeze = valid_freeze(registry, salt, config, receipt)
+    freeze["validation_selection_sha256"] = hashlib.sha256(b"different validation evidence").hexdigest()
+    with pytest.raises(ValueError, match="validation-baseline receipts"):
+        dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
+
+
+def test_adversarial_freeze_rejects_power_receipt_metadata_changed_without_digest_update(tmp_path, monkeypatch):
+    config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
+    config["confirmatory_generation_authorized"] = True
+    config_path = tmp_path / "dynamic-control.json"
+    protocol_path = tmp_path / "protocol.md"
+    receipt_path = tmp_path / "power-calculation.json"
+    receipt = write_power_receipt(receipt_path)
+    config_path.write_text(json.dumps(config, sort_keys=True), encoding="utf-8")
+    protocol_path.write_text("independently reviewed protocol", encoding="utf-8")
+    monkeypatch.setattr(dynamic, "CONFIG_PATH", config_path)
+    monkeypatch.setattr(dynamic, "PROTOCOL_PATH", protocol_path)
+    monkeypatch.setattr(dynamic, "POWER_RECEIPT_PATH", receipt_path)
+    registry = family_registry()
+    salt = bytes(range(32))
+    freeze = valid_freeze(registry, salt, config, receipt)
+    receipt["baseline_condition_id"] = "FAST_VALIDATION_WINNER"
+    receipt_path.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="planner, pilot evidence"):
+        dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
 
 
 def test_freeze_rejects_sample_size_split_or_resource_cap_drift(tmp_path, monkeypatch):
