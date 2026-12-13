@@ -61,7 +61,7 @@ def paired_binary_power_plan(
     pilot_pairs: int,
     pilot_discordant: int,
     heldout_families: int,
-    conditions: int = 6,
+    conditions: int,
     target_difference: float = 0.05,
     alpha: float = 0.05,
     power: float = 0.80,
