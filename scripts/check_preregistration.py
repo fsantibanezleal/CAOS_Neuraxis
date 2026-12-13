@@ -63,7 +63,7 @@ def validate(config: dict, protocol_text: str) -> list[str]:
         or baseline.get("exclude_if_severe_forbidden_effects_gt") != 0
         or baseline.get("exclude_if_contract_violation_rate_gt") != 0.005
         or baseline.get("sort_order")
-        != ["verified_success_rate_desc", "median_critical_path_latency_ms_asc", "condition_id_asc"]
+        != ["verified_success_rate_desc", "median_episode_wall_ms_asc", "condition_id_asc"]
         or baseline.get("if_no_eligible_baseline") != "study_inconclusive_no_positive_h1_claim"
     ):
         errors.append("baseline selection must be validation-only, safety-filtered, and deterministically tie-broken")

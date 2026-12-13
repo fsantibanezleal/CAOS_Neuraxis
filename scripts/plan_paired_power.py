@@ -42,6 +42,9 @@ def main() -> int:
     parser.add_argument("pilot_inventory", type=Path, help="external hash-bound NXR-DYN-001 pilot inventory")
     parser.add_argument("--records-root", type=Path, required=True, help="external directory containing the referenced episode receipts")
     parser.add_argument("--scenario-key-file", type=Path, required=True, help="external 256-bit pilot scenario key")
+    parser.add_argument("--validation-inventory", type=Path, required=True, help="external raw validation factorial inventory")
+    parser.add_argument("--validation-records-root", type=Path, required=True, help="external raw validation episode and audit records")
+    parser.add_argument("--validation-scenario-key-file", type=Path, required=True, help="external 256-bit validation scenario key")
     parser.add_argument("--heldout-families", type=int)
     parser.add_argument("--gpu-hours-per-condition-episode", type=float)
     parser.add_argument("--gpu-hour-cap", type=float)
@@ -53,6 +56,9 @@ def main() -> int:
             args.pilot_inventory,
             records_root=args.records_root,
             scenario_key_path=args.scenario_key_file,
+            validation_inventory_path=args.validation_inventory,
+            validation_records_root=args.validation_records_root,
+            validation_scenario_key_path=args.validation_scenario_key_file,
         )
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
         parser.error(f"pilot evidence validation failed: {error}")
