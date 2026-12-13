@@ -526,10 +526,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "docs" / "evaluation" / "dynamic-environment-workload-baseline.json")
     parser.add_argument("--seed", type=int, default=BASE_SEED)
+    parser.add_argument(
+        "--scratch",
+        type=Path,
+        default=os.environ.get("NEURAXIS_TEMP_ROOT"),
+        help="explicit scratch root (defaults to NEURAXIS_TEMP_ROOT; never uses the OS temp directory)",
+    )
     args = parser.parse_args()
     if type(args.seed) is not int or args.seed < 0:
         parser.error("--seed must be a nonnegative integer")
-    with tempfile.TemporaryDirectory(prefix="neuraxis-dynamic-workload-") as temporary:
+    if args.scratch is None:
+        parser.error("provide --scratch or set NEURAXIS_TEMP_ROOT to the device data-root temp directory")
+    args.scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="neuraxis-dynamic-workload-", dir=args.scratch) as temporary:
         report = build_report(Path(temporary), args.seed)
     encoded = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     args.output.parent.mkdir(parents=True, exist_ok=True)

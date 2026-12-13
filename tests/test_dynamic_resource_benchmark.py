@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import tempfile
 from pathlib import Path
 
@@ -23,7 +24,11 @@ def test_validation_workload_runs_through_runtime_and_keeps_receipts():
         row for row in family_registry()
         if row.split == "validation" and row.blueprint.domain == "file_transform"
     )
-    with tempfile.TemporaryDirectory(prefix="neuraxis-resource-benchmark-test-") as temporary:
+    scratch_root = os.environ.get("NEURAXIS_TEMP_ROOT")
+    assert scratch_root, "set NEURAXIS_TEMP_ROOT to the device data-root temp directory before running tests"
+    scratch_path = Path(scratch_root)
+    scratch_path.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="neuraxis-resource-benchmark-test-", dir=scratch_path) as temporary:
         row = run_case(
             registration,
             (EVENT_TIMINGS[0], OUTCOME_TYPES[0], DEPENDENCY_RELATIONS[0]),
