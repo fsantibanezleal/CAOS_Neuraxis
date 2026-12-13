@@ -10,8 +10,8 @@
 |---|---|---|---|
 | Freeze protocol factors, safety rules, stopping rules and comparator set | DCP-001 | Implemented | `scripts/check_preregistration.py`; adversarial protocol tests |
 | Generate disjoint family/schema registrations and validate contract/verifier identities | DCP-003 | Implemented as specifications | `tests/test_dynamic_families.py`; hashes do not establish behavioral independence |
-| Generate deterministic 54-cell pilot specifications and reject confirmatory specs | DCP-004 | Implemented as specifications | `tests/test_dynamic_families.py`; no effects or outcomes are generated |
-| Implement independently verifiable, multi-step environments for each accepted family | DCP-003/004 | Open | Real Reflexmesh receipts, event mutations, domain postconditions, isolation and counterfactual tests |
+| Generate randomized, same-seed 54-cell pilot blocks with ten seed replicates and reject confirmatory specs | DCP-004 | Implemented as specifications | `tests/test_dynamic_families.py`; blocks bind factor-specific identities and test assignment only; no effects or outcomes are generated |
+| Implement independently verifiable, multi-step environments for each accepted family | DCP-003/004 | Implemented, acceptance open | Eight local Reflexmesh-backed domains with real file/process/loopback effects, event mutations, final-state verifiers and counterfactual tests; independent family authorship and representative workload acceptance remain |
 | Have family contracts and environment semantics reviewed by independent authors | DCP-003 | Open | Two attributable reviews with conflicts and scope recorded; authors cannot self-review |
 | Run a bounded excluded pilot with paired methods and complete failure accounting | DCP-004 | Open | Reproducible pilot receipts outside Git; source/runtime/method hashes and resource measurements |
 | Freeze and validate a paired-power receipt from eligible pilot data | DCP-002 | Open | Power artifact reconciles to pilot inventory and declared primary outcome |

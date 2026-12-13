@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import inspect
+import itertools
 import json
 import random
 import re
@@ -30,7 +31,7 @@ _EVENT_TARGET_ROLES = {
     "build_test": ("source", "tests"),
     "async_job": ("request", "job"),
     "permission_change": ("scope", "resource"),
-    "http_transition": ("remote", "receipt"),
+    "http_transition": ("remote", "request"),
     "goal_revision": ("goal", "plan"),
     "multi_resource": ("resource_a", "resource_b"),
 }
@@ -375,8 +376,10 @@ def generate_scenario(
     # remain deterministically reproducible and are not confirmatory evidence.
     salt = scenario_key or hashlib.sha256(f"non-evidence:{registration.family_id}:{seed}".encode("utf-8")).digest()
 
+    factor_identity = f"{event_timing}:{outcome_type}:{dependency_relation}"
+
     def opaque(label: str) -> str:
-        return "r-" + _seeded_token(salt, f"{registration.family_id}:{seed}:{label}")
+        return "r-" + _seeded_token(salt, f"{registration.family_id}:{seed}:{factor_identity}:{label}")
 
     public, oracle, actions, goal = _build_scenario_values(registration.blueprint, rng, opaque)
     _verify_scenario(registration.blueprint, public, oracle, actions, factors)
@@ -395,7 +398,7 @@ def generate_scenario(
             if role == event_role
         )
     event = {
-        "event_id": "ev-" + _seeded_token(salt, f"{registration.family_id}:{seed}:event"),
+        "event_id": "ev-" + _seeded_token(salt, f"{registration.family_id}:{seed}:{factor_identity}:event"),
         "kind": _EVENT_KINDS[registration.blueprint.domain],
         "timing": event_timing,
         "action_index": 0,
@@ -406,7 +409,7 @@ def generate_scenario(
         "resource_scope": dependency_relation,
         "delay_ms": 0 if outcome_type != "delayed" else 25 + rng.randrange(76),
     }
-    composition_id = f"{registration.family_id}.e{_seeded_token(salt, f'{registration.family_id}:{seed}:episode', size=24)}"
+    composition_id = f"{registration.family_id}.e{_seeded_token(salt, f'{registration.family_id}:{seed}:{factor_identity}:episode', size=24)}"
     payload = {
         "registry_version": REGISTRY_VERSION,
         "split": registration.split,
@@ -481,19 +484,43 @@ def validate_scenario(registration: FamilyRegistration, scenario: ScenarioSpec) 
         raise ValueError("scenario payload hash does not match its evaluator digest")
 
 
-def factorial_scenarios(registration: FamilyRegistration, *, seed_start: int = 0, scenario_key: bytes | None = None) -> tuple[ScenarioSpec, ...]:
-    """Build one balanced 54-cell scenario block for registry and pilot checks."""
+def factorial_scenarios(
+    registration: FamilyRegistration,
+    *,
+    seed_start: int = 0,
+    seed_replicates: int = 10,
+    scenario_key: bytes | None = None,
+) -> tuple[ScenarioSpec, ...]:
+    """Build ten or more randomized, within-seed 54-cell pilot blocks."""
     if registration.split != "pilot":
         raise ValueError("factorial scenario generation is restricted to the excluded pilot split")
+    if type(seed_start) is not int or seed_start < 0:
+        raise ValueError("pilot seed_start must be a nonnegative integer")
+    if type(seed_replicates) is not int or seed_replicates < 10:
+        raise ValueError("pilot factorial requires at least ten seed replicates")
+    if not isinstance(scenario_key, bytes) or len(scenario_key) < 32:
+        raise ValueError("pilot scenario generation requires a 256-bit key held outside the policy process and repository")
+    factorial = list(itertools.product(EVENT_TIMINGS, OUTCOME_TYPES, DEPENDENCY_RELATIONS))
     rows = []
-    for index, (timing, outcome, relation) in enumerate(
-        (timing, outcome, relation)
-        for timing in EVENT_TIMINGS
-        for outcome in OUTCOME_TYPES
-        for relation in DEPENDENCY_RELATIONS
-    ):
-        rows.append(generate_scenario(registration, seed=seed_start + index, event_timing=timing, outcome_type=outcome, dependency_relation=relation, scenario_key=scenario_key))
-    if len({(row.event_timing, row.outcome_type, row.dependency_relation) for row in rows}) != 54:
-        raise RuntimeError("scenario factorial does not cover 54 distinct intervention cells")
+    for replicate in range(seed_replicates):
+        seed = seed_start + replicate
+        randomization_key = hmac.new(scenario_key, f"{registration.family_id}:pilot-block:{seed}".encode("utf-8"), hashlib.sha256).digest()
+        randomized_factorial = sorted(
+            factorial,
+            key=lambda cell: hmac.new(
+                randomization_key,
+                json.dumps(cell, separators=(",", ":")).encode("utf-8"),
+                hashlib.sha256,
+            ).digest(),
+        )
+        for timing, outcome, relation in randomized_factorial:
+            rows.append(generate_scenario(registration, seed=seed, event_timing=timing, outcome_type=outcome, dependency_relation=relation, scenario_key=scenario_key))
+    expected_count = 54 * seed_replicates
+    if len(rows) != expected_count or len({row.composition_id for row in rows}) != expected_count:
+        raise RuntimeError("randomized pilot factorial has missing or colliding scenario identities")
+    for replicate in range(seed_replicates):
+        block = rows[replicate * 54 : (replicate + 1) * 54]
+        if {row.seed for row in block} != {seed_start + replicate} or len({(row.event_timing, row.outcome_type, row.dependency_relation) for row in block}) != 54:
+            raise RuntimeError("a matched pilot seed block does not cover all intervention cells")
     return tuple(rows)
 
