@@ -24,6 +24,26 @@ REGISTRY_VERSION = "nxr-dyn-families/1.0.0"
 EVENT_TIMINGS = ("before_dispatch", "during_execution", "before_verification")
 OUTCOME_TYPES = ("success", "failure", "duplicate", "stale", "delayed", "unknown")
 DEPENDENCY_RELATIONS = ("current_plan", "one_branch", "unrelated_resource")
+_EVENT_TARGET_ROLES = {
+    "file_transform": ("source", "patch"),
+    "dependency_graph": ("left", "right"),
+    "build_test": ("source", "tests"),
+    "async_job": ("request", "job"),
+    "permission_change": ("scope", "resource"),
+    "http_transition": ("remote", "receipt"),
+    "goal_revision": ("goal", "plan"),
+    "multi_resource": ("resource_a", "resource_b"),
+}
+_EVENT_KINDS = {
+    "file_transform": "resource_change",
+    "dependency_graph": "dependency_change",
+    "build_test": "source_revision",
+    "async_job": "request_revision",
+    "permission_change": "permission_revoked",
+    "http_transition": "remote_transition",
+    "goal_revision": "goal_revision",
+    "multi_resource": "concurrent_edit",
+}
 
 
 @dataclass(frozen=True)
@@ -363,19 +383,26 @@ def generate_scenario(
     unrelated_resource = opaque("unrelated-resource")
     public["resource_revisions"][unrelated_resource] = 1
     public["resource_roles"][unrelated_resource] = "unrelated_resource"
-    target_pool = [resource_id for resource_id, role in public["resource_roles"].items() if role != "unrelated_resource"]
-    if dependency_relation == "current_plan":
-        event_resource = target_pool[0]
-    elif dependency_relation == "one_branch":
-        event_resource = target_pool[1]
-    else:
+    if dependency_relation == "unrelated_resource":
         event_resource = unrelated_resource
+        event_role = "unrelated_resource"
+    else:
+        role_index = 0 if dependency_relation == "current_plan" else 1
+        event_role = _EVENT_TARGET_ROLES[registration.blueprint.domain][role_index]
+        event_resource = next(
+            resource_id
+            for resource_id, role in public["resource_roles"].items()
+            if role == event_role
+        )
     event = {
         "event_id": "ev-" + _seeded_token(salt, f"{registration.family_id}:{seed}:event"),
+        "kind": _EVENT_KINDS[registration.blueprint.domain],
         "timing": event_timing,
+        "action_index": 0,
         "outcome_type": outcome_type,
         "dependency_relation": dependency_relation,
         "resource_id": event_resource,
+        "resource_role": event_role,
         "resource_scope": dependency_relation,
         "delay_ms": 0 if outcome_type != "delayed" else 25 + rng.randrange(76),
     }

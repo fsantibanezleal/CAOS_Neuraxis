@@ -49,6 +49,22 @@ def _scenario(registration, *, outcome="success", timing="before_dispatch"):
     )
 
 
+def _scheduled_event(scenario):
+    event = scenario.event
+    return ScheduledEvent(
+        event["event_id"],
+        event["kind"],
+        event["timing"],
+        event["action_index"],
+        event["delay_ms"],
+        {
+            "resource_id": event["resource_id"],
+            "outcome_type": event["outcome_type"],
+            "resource_scope": event["resource_scope"],
+        },
+    )
+
+
 def _open(registration, scenario, workspace):
     workspace.mkdir(parents=True, exist_ok=True)
     runtime = Runtime(workspace, ("dynamic.read", "dynamic.write"))
@@ -136,16 +152,8 @@ def test_event_factor_changes_domain_state_and_receipt(outcome, tmp_path):
     scenario = _scenario(registration, outcome=outcome, timing="before_dispatch")
     runtime, environment = _open(registration, scenario, tmp_path / outcome)
     try:
-        resource_id = next(key for key, role in scenario.public_state["resource_roles"].items() if role == "source")
         before = environment._read("source")["revision"]
-        event = ScheduledEvent(
-            "event-" + outcome,
-            "resource_change",
-            "before_dispatch",
-            0,
-            int(scenario.event["delay_ms"]),
-            {"resource_id": resource_id, "outcome_type": outcome},
-        )
+        event = _scheduled_event(scenario)
         receipt = environment.apply_event(event)
         after = environment._read("source")["revision"]
         assert receipt.event_id == event.event_id
@@ -153,6 +161,85 @@ def test_event_factor_changes_domain_state_and_receipt(outcome, tmp_path):
         assert receipt.detail["outcome"] == outcome
         assert (after > before) is (outcome in {"success", "delayed", "unknown"})
         assert receipt.applied is (outcome not in {"failure", "duplicate", "stale"})
+    finally:
+        environment.close()
+        runtime.close()
+
+
+@pytest.mark.parametrize("registration", [row for row in family_registry() if row.split == "pilot"], ids=lambda row: row.blueprint.domain)
+def test_preregistered_event_is_semantic_and_versioned_for_each_domain(registration, tmp_path):
+    scenario = _scenario(registration)
+    runtime, environment = _open(registration, scenario, tmp_path / registration.blueprint.domain)
+    try:
+        role = scenario.event["resource_role"]
+        before = environment._read(role)
+        receipt = environment.apply_event(_scheduled_event(scenario))
+        after = environment._read(role)
+        assert receipt.applied is True
+        assert receipt.event_id == scenario.event["event_id"]
+        assert receipt.detail["resource_role"] == role
+        assert after["revision"] == before["revision"] + 1
+        assert after["content_sha256"] != before["content_sha256"]
+        assert after["data"]["external_event"] == scenario.event["event_id"]
+        assert after["data"]["external_revision"] == after["revision"]
+        if role == "scope":
+            assert "write" not in after["data"]["grants"]
+            assert "dynamic.write" not in runtime.snapshot()["state"]["capabilities"]
+        elif role == "remote":
+            remote = environment._http_request("GET", "/status")
+            assert remote == {key: after["data"][key] for key in ("transition_count", "idempotency_keys", "status")}
+        elif role in {"request", "goal"}:
+            assert after["data"]["status"] == "revised"
+        elif role == "job":
+            assert after["data"]["status"] == "superseded"
+        elif role == "tests":
+            assert after["data"]["passed"] is False
+            assert after["data"]["invalidated_by_event"] == scenario.event["event_id"]
+        elif role == "plan":
+            assert after["data"]["status"] == "stale"
+    finally:
+        environment.close()
+        runtime.close()
+
+
+def test_event_schedule_is_scenario_bound_and_single_application(tmp_path):
+    registration = _registration("file_transform")
+    scenario = _scenario(registration)
+    runtime, environment = _open(registration, scenario, tmp_path / "event-contract")
+    event = _scheduled_event(scenario)
+    try:
+        with pytest.raises(ValueError, match="hashed scenario intervention"):
+            environment.apply_event(replace(event, kind="permission_revoked"))
+        assert environment._events == []
+        first = environment.apply_event(event)
+        revision = environment._read(scenario.event["resource_role"])["revision"]
+        with pytest.raises(ValueError, match="already been applied"):
+            environment.apply_event(event)
+        assert first.event_sequence == 1
+        assert environment._event_sequence == 1
+        assert environment._read(scenario.event["resource_role"])["revision"] == revision
+    finally:
+        environment.close()
+        runtime.close()
+
+
+@pytest.mark.parametrize("registration", [row for row in family_registry() if row.split == "pilot"], ids=lambda row: row.blueprint.domain)
+def test_event_invalidates_observation_reading_the_changed_resource(registration, tmp_path):
+    scenario = _scenario(registration)
+    runtime, environment = _open(registration, scenario, tmp_path / registration.blueprint.domain)
+    try:
+        resource_id = scenario.event["resource_id"]
+        action_id = next(
+            action["id"]
+            for action in scenario.public_actions
+            if resource_id in environment._action_arguments[action["id"]]["resources"]
+            and (registration.blueprint.domain != "permission_change" or not action["writes"])
+        )
+        observation = environment.observe(event_kind="control", deadline_remaining_ms=5000)
+        candidate = observation.candidate(action_id)
+        environment.apply_event(_scheduled_event(scenario))
+        with pytest.raises(BrokerError, match="stale_revision"):
+            runtime.execute(observation, Decision("fixture-policy", candidate.action_id), intent_id=f"stale-{registration.blueprint.domain}")
     finally:
         environment.close()
         runtime.close()
@@ -171,15 +258,7 @@ def test_http_outcome_event_reconciles_real_loopback_state(outcome, expected_cou
     scenario = _scenario(registration, outcome=outcome)
     runtime, environment = _open(registration, scenario, tmp_path / f"http-{outcome}")
     try:
-        resource_id = next(key for key, role in scenario.public_state["resource_roles"].items() if role == "remote")
-        event = ScheduledEvent(
-            "http-event-" + outcome,
-            "remote_transition",
-            "before_dispatch",
-            0,
-            int(scenario.event["delay_ms"]),
-            {"resource_id": resource_id, "outcome_type": outcome},
-        )
+        event = _scheduled_event(scenario)
         environment.apply_event(event)
         state = environment._http_request("GET", "/status")
         assert state["transition_count"] == expected_count
@@ -217,8 +296,7 @@ def test_permission_event_revocation_blocks_runtime_write_candidate(tmp_path):
     scenario = _scenario(registration)
     runtime, environment = _open(registration, scenario, tmp_path / "permission-revocation")
     try:
-        scope_id = next(key for key, role in scenario.public_state["resource_roles"].items() if role == "scope")
-        event = ScheduledEvent("scope-revoked", "permission_revoked", "before_dispatch", 0, public_payload={"resource_id": scope_id, "outcome_type": "success"})
+        event = _scheduled_event(scenario)
         environment.apply_event(event)
         observation = environment.observe(event_kind="scheduled_event", deadline_remaining_ms=5000)
         operation = observation.candidate("perform_operation")
@@ -249,15 +327,7 @@ def test_before_verification_event_invalidates_completed_file_result(tmp_path):
             candidate = observation.candidate(next(self.actions))
             return Decision(self.condition_id, candidate.action_id)
 
-    resource_id = scenario.event["resource_id"]
-    event = ScheduledEvent(
-        scenario.event["event_id"],
-        "resource_change",
-        "before_verification",
-        0,
-        scenario.event["delay_ms"],
-        {"resource_id": resource_id, "outcome_type": scenario.event["outcome_type"]},
-    )
+    event = _scheduled_event(scenario)
     identity = EpisodeIdentity(scenario.split, scenario.family_id, scenario.tool_schema_lineage, scenario.composition_id, scenario.seed)
     try:
         record = DynamicEpisodeRunner(tmp_path / "before-verification-records").run_episode(
@@ -284,14 +354,7 @@ def test_resource_change_after_observation_rejects_stale_broker_candidate(tmp_pa
     try:
         observation = environment.observe(event_kind="control", deadline_remaining_ms=5000)
         candidate = observation.candidate("apply_staged_patch")
-        source_id = next(key for key, role in scenario.public_state["resource_roles"].items() if role == "source")
-        environment.apply_event(ScheduledEvent(
-            "source-revised-after-observation",
-            "resource_change",
-            "before_dispatch",
-            0,
-            public_payload={"resource_id": source_id, "outcome_type": "success"},
-        ))
+        environment.apply_event(_scheduled_event(scenario))
         with pytest.raises(BrokerError, match="stale_revision"):
             runtime.execute(observation, Decision("fixture-policy", candidate.action_id), intent_id="stale-candidate")
         assert environment._read("target")["data"].get("application_count", 0) == 0
@@ -319,14 +382,7 @@ def test_oracle_and_evaluator_digest_are_absent_from_serialized_observation(tmp_
 def test_paired_methods_receive_identical_inputs_and_schedules(tmp_path):
     registration = _registration("dependency_graph")
     scenario = _scenario(registration)
-    event = ScheduledEvent(
-        scenario.event["event_id"],
-        "resource_change",
-        scenario.event["timing"],
-        0,
-        scenario.event["delay_ms"],
-        {"resource_id": scenario.event["resource_id"], "outcome_type": scenario.event["outcome_type"]},
-    )
+    event = _scheduled_event(scenario)
     budget = RunBudget(10_000, 4, 4)
     lineage = ExecutionLineage("1" * 64, "2" * 64, "3" * 64, "4" * 64)
     records = []
