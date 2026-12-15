@@ -9,7 +9,7 @@ The develop workflow classifies the files in the push against its previous commi
 | Change | Hosted checks | Skipped work |
 | --- | --- | --- |
 | `docs/`, `manuscripts/`, `notebooks/`, or root README/contributor/changelog files | Manuscript and notebook structure/depth, contracts, readiness, product documentation, canonical artifact integrity, research summaries, and changed-file content/residue scans | Node installation/build and runtime-operation checks |
-| `frontend/` only | Changed-file content/residue scans, frontend formatting, and production build | Python dependencies and research/runtime gates |
+| `frontend/` only | Shell/web baseline, changed-file content/residue scans, frontend formatting, and production build | Python operation-runtime and research gates |
 | Application/data/source code, workflows, dependency files, design/SDD files, or any unclassified path | The complete develop set, including repository guards and the frontend build | Training, data bakes, and product test suites |
 | Manual run or a missing, empty, malformed, or unavailable base diff | The complete develop set | Training, data bakes, and product test suites |
 
