@@ -118,6 +118,9 @@
     ],
     "dynamic-episode-evidence": [
       "05-evaluation-and-transfer/02-the-method-in-practice.ipynb"
+    ],
+    "synthetic-exposure-capture": [
+      "04-deliberation-allocation/04-resource-versioned-metacontrol.ipynb"
     ]
   },
   "stages": {
