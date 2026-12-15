@@ -36,6 +36,7 @@ Hosted validation runs on `develop`; the full audited release workflow remains o
 The develop workflow selects gates from the files changed by each push:
 
 - Documentation, manuscript, notebook, and root contributor/project-documentation changes run the static content, contract, research-artifact, and evidence gates. Repository residue and content-character scans inspect the changed files while still checking their global structure and allow-lists. This lane installs only the schema validator it needs and skips the frontend build and operation-runtime checks.
+- Design/SDD changes use the full lane because the SDD gate validates the installed shared-shell schema as well as the research architecture.
 - Frontend-only changes run the changed-file content scans and the frontend format/build gates. They skip Python runtime and research gates.
 - Source, dependency, workflow, configuration, and unclassified changes run the complete develop gate set. Manual runs and missing or unreachable base commits also take this full path.
 

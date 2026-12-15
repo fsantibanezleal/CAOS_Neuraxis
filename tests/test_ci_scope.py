@@ -47,6 +47,8 @@ def test_unknown_or_empty_change_set_fails_closed():
     expected = {"full": True, "content": False, "frontend": False}
     assert ci_scope.classify(["scripts/ci_scope.py"]) == expected
     assert ci_scope.classify(["product.json"]) == expected
+    assert ci_scope.classify(["docs/design/SDD.md"]) == expected
+    assert ci_scope.classify(["docs/design/features/static-release/requirements.md"]) == expected
     assert ci_scope.classify([]) == expected
     assert ci_scope.classify(["frontend/src/app.tsx"], force_full=True) == expected
 
