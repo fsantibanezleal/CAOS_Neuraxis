@@ -1,7 +1,7 @@
 name: Neuraxis CI
 on:
   push:
-    branches: [develop]
+    branches: [develop, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,9 +9,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  application:
+  lightweight:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Select change-relevant gates
+      - name: Select changed files for text guards
         id: scope
         shell: bash
         env:
@@ -37,7 +38,7 @@ jobs:
             fi
             python scripts/ci_scope.py --base "${BEFORE:-}" --head "$GITHUB_SHA" --github-output "$GITHUB_OUTPUT"
             if [[ -n "${BEFORE:-}" && "$BEFORE" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-              git diff --name-only "$BEFORE...$GITHUB_SHA" > "$changed_file" || : > "$changed_file"
+              git diff --name-only "$BEFORE...$GITHUB_SHA" > "$changed_file"
             else
               : > "$changed_file"
             fi
@@ -47,101 +48,30 @@ jobs:
           else
             echo "CAOS_CI_CHANGED_FILES=$changed_file" >> "$GITHUB_ENV"
           fi
-      - name: Install the full gate dependencies
-        if: steps.scope.outputs.full == 'true'
-        run: python -m pip install -r requirements-operations.txt jsonschema==4.26.0
-      - name: Install schema validation only
-        if: steps.scope.outputs.full != 'true' && steps.scope.outputs.content == 'true'
-        run: python -m pip install jsonschema==4.26.0
-      # These gates inspect the runtime and research artifacts; they do not train models.
-      # The server extra keeps the app contract available without downloading torch/XGBoost.
+      - name: Run inexpensive repository guards
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/check_ci_budget.py
+          python scripts/check_version_coherence.py
+          python scripts/check_base_integrity.py
+          python scripts/check_template_residue.py
+          python scripts/check_content_standards.py
       - uses: actions/setup-node@v7
-        if: steps.scope.outputs.full == 'true' || steps.scope.outputs.frontend == 'true'
+        if: github.ref != 'refs/heads/main' && steps.scope.outputs.frontend == 'true'
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - working-directory: frontend
-        if: steps.scope.outputs.full == 'true' || steps.scope.outputs.frontend == 'true'
+        if: github.ref != 'refs/heads/main' && steps.scope.outputs.frontend == 'true'
+        shell: bash
         run: npm ci
-      - name: Run full develop validation
-        if: steps.scope.outputs.full == 'true'
-        run: |
-          set -euo pipefail
-          python scripts/check_ci_budget.py
-          python scripts/check_version_coherence.py
-          python scripts/check_deploy_place.py
-          python scripts/check_sdd.py
-          python scripts/check_manuscripts.py
-          python scripts/check_manuscript_depth.py .
-          python scripts/check_contract_versions.py
-          python scripts/check_contracts.py docs/contracts/catalog.md --repo-root .
-          python scripts/check_documents.py
-          python scripts/check_contract_catalog.py
-          python scripts/check_readiness.py
-          python scripts/check_base_integrity.py
-          python scripts/check_doc_paths.py
-          python scripts/check_web_baseline.py
-          python scripts/check_architecture.py
-          python scripts/check_svg_animation.py
-          python scripts/check_skeleton.py docs/contracts/catalog.md
-          python scripts/check_template_adoption.py
-          python scripts/check_tech_matrix.py
-          python scripts/check_notebooks.py
-          python scripts/check_notebook_quality.py
-          python scripts/check_notebook_depth.py .
-          python scripts/check_internal_names.py
-          python scripts/check_readme_areas.py
-          python scripts/check_artifacts.py
-          python scripts/check_semantic_transfer.py
-          python scripts/check_semantic_routing.py
-          python scripts/check_research.py
-          python scripts/check_preregistration.py
-          python scripts/check_dynamic_runner.py
-          python scripts/check_dynamic_workload.py
-          python scripts/check_operations.py
-          python scripts/check_template_residue.py
-          python scripts/check_content_standards.py
-      - name: Run content and research gates
-        if: steps.scope.outputs.full != 'true' && steps.scope.outputs.content == 'true'
-        run: |
-          set -euo pipefail
-          python scripts/check_manuscripts.py
-          python scripts/check_manuscript_depth.py .
-          python scripts/check_contract_versions.py
-          python scripts/check_contracts.py docs/contracts/catalog.md --repo-root .
-          python scripts/check_documents.py
-          python scripts/check_contract_catalog.py
-          python scripts/check_readiness.py
-          python scripts/check_base_integrity.py
-          python scripts/check_doc_paths.py
-          python scripts/check_architecture.py
-          python scripts/check_skeleton.py docs/contracts/catalog.md
-          python scripts/check_template_adoption.py
-          python scripts/check_tech_matrix.py
-          python scripts/check_notebooks.py
-          python scripts/check_notebook_quality.py
-          python scripts/check_notebook_depth.py .
-          python scripts/check_internal_names.py
-          python scripts/check_readme_areas.py
-          python scripts/check_artifacts.py
-          python scripts/check_semantic_transfer.py
-          python scripts/check_semantic_routing.py
-          python scripts/check_research.py
-          python scripts/check_preregistration.py
-          python scripts/check_template_residue.py
-          python scripts/check_content_standards.py
-      - name: Scan changed frontend files for content violations
-        if: steps.scope.outputs.full != 'true' && steps.scope.outputs.frontend == 'true'
-        run: |
-          set -euo pipefail
-          python scripts/check_web_baseline.py
-          python scripts/check_svg_animation.py
-          python scripts/check_template_residue.py
-          python scripts/check_content_standards.py
       - working-directory: frontend
-        if: steps.scope.outputs.full == 'true' || steps.scope.outputs.frontend == 'true'
+        if: github.ref != 'refs/heads/main' && steps.scope.outputs.frontend == 'true'
+        shell: bash
         run: npm run format:check
       - working-directory: frontend
-        if: steps.scope.outputs.full == 'true' || steps.scope.outputs.frontend == 'true'
+        if: github.ref != 'refs/heads/main' && steps.scope.outputs.frontend == 'true'
+        shell: bash
         run: npm run build

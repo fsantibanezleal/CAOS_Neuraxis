@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Fail-closed path scope for the develop-only lightweight CI workflow.
+"""Select the frontend build and text-scan scope for lightweight hosted CI.
 
-The full release workflow is never path-filtered. Unknown files, an unavailable
-base commit, a manual invocation, or an empty diff select the complete develop
-gate set. Only documentation/notebook content and isolated frontend files may
-use their narrower validation lanes.
+Product suites, notebook execution and scientific qualification run locally.
+The main release packager validates the committed artifact matrix once. Unknown
+paths or an unavailable diff make the text guard scan every tracked file.
 """
 from __future__ import annotations
 
@@ -63,6 +62,8 @@ def main() -> int:
     args = parser.parse_args()
     paths = None if args.manual else changed_paths(args.base, args.head, Path.cwd())
     scope = classify(paths or [], force_full=paths is None)
+    if args.manual:
+        scope["frontend"] = True
     if args.github_output:
         with Path(args.github_output).open("a", encoding="utf-8", newline="\n") as output:
             for key, value in scope.items():
