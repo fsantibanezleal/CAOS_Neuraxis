@@ -26,6 +26,8 @@ def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
         path = raw.replace("\\", "/")
         if path.startswith("./"):
             path = path[2:]
+        if path.startswith("docs/design/"):
+            return {"full": True, "content": False, "frontend": False}
         if path in CONTENT_FILES or path.startswith(("docs/", "manuscripts/", "notebooks/")):
             content = True
         elif path.startswith("frontend/"):

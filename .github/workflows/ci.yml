@@ -106,7 +106,6 @@ jobs:
         if: steps.scope.outputs.full != 'true' && steps.scope.outputs.content == 'true'
         run: |
           set -euo pipefail
-          python scripts/check_sdd.py
           python scripts/check_manuscripts.py
           python scripts/check_manuscript_depth.py .
           python scripts/check_contract_versions.py
