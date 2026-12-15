@@ -12,6 +12,8 @@ import argparse
 import subprocess
 from pathlib import Path
 
+CONTENT_FILES = {"README.md", "CONTRIBUTING.md", "CHANGELOG.md"}
+
 
 def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
     if force_full or not paths:
@@ -24,7 +26,7 @@ def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
         path = raw.replace("\\", "/")
         if path.startswith("./"):
             path = path[2:]
-        if path.startswith(("docs/", "manuscripts/", "notebooks/")):
+        if path in CONTENT_FILES or path.startswith(("docs/", "manuscripts/", "notebooks/")):
             content = True
         elif path.startswith("frontend/"):
             frontend = True
