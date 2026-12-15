@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import logging
 import multiprocessing
 import os
 import re
@@ -24,7 +25,6 @@ import sys
 import threading
 import time
 import ctypes
-import warnings
 try:
     import resource
 except ImportError:  # Windows
@@ -862,10 +862,8 @@ class DynamicEpisodeRunner:
                 # The hash-bound episode is authoritative. Optional exposure
                 # instrumentation must not turn an executed, persisted episode
                 # into an apparent runner failure or invite a duplicate retry.
-                warnings.warn(
+                logging.getLogger(__name__).warning(
                     f"episode persisted, but optional exposure sidecar was not: {type(error).__name__}: {error}",
-                    RuntimeWarning,
-                    stacklevel=2,
                 )
         return payload
 
