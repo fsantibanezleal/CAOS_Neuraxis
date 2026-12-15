@@ -13,9 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
       - name: Select change-relevant gates
         id: scope
         shell: bash
@@ -44,9 +47,6 @@ jobs:
           else
             echo "CAOS_CI_CHANGED_FILES=$changed_file" >> "$GITHUB_ENV"
           fi
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - name: Install the full gate dependencies
         if: steps.scope.outputs.full == 'true'
         run: python -m pip install -r requirements-operations.txt jsonschema==4.26.0
@@ -55,7 +55,7 @@ jobs:
         run: python -m pip install jsonschema==4.26.0
       # These gates inspect the runtime and research artifacts; they do not train models.
       # The server extra keeps the app contract available without downloading torch/XGBoost.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.scope.outputs.full == 'true' || steps.scope.outputs.frontend == 'true'
         with:
           node-version: '24'
