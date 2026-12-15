@@ -1,6 +1,6 @@
 # Neuraxis contract catalog
 
-This is the product's contract registry. Each row owns one persisted boundary: its schema, producer and consumer tests, unavailable-data behavior, executable provider and swap test are explicit. `documents` is the committed-document inventory consumed by the template's schema-coverage guard. A `-` means the boundary has no separately committed example or model I/O payload.
+This is the product's contract registry. Each row owns one persisted boundary: its schema, producer and consumer tests, unavailable-data behavior, executable provider and swap test are explicit. `documents` is the committed-document inventory consumed by the template's schema-coverage guard. An `external:` producer pin records the version that produced the committed evidence and must not be rewritten when the live runtime advances. A `-` means the boundary has no separately committed example or model I/O payload.
 
 ## Contracts
 
