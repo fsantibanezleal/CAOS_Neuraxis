@@ -402,7 +402,7 @@ METHOD_NOTES = {
         "02-learned-action-policies": "A candidate scorer maps each admissible candidate's features to a preference; calibration changes the interpretation of scores but does not establish causal benefit. The M03 logistic model and M04 boosted-tree model inherit the training distribution, label construction and held-out split. Their action output is still checked against the current admissible set before execution. This distinction matters when one candidate has a high predicted probability but an expired resource revision or missing capability. The example uses a single frozen C05 observation to make the feature-to-choice path inspectable. Its result cannot measure calibration quality; that requires the held-out calibration records and a reliability analysis across independent groups.",
         "03-sequential-control": "The action sequence matters because every operation changes the next observation. Recurrent policies can retain an episode-local hidden state, while PPO learns from discounted transitions and the lookahead method predicts bounded consequences. Those mechanisms make different assumptions about memory, rewards and model error. Cancellation adds a safety-critical termination condition: a policy that eventually reaches a successful postcondition after ignoring a cancellation request is not equivalent to one that obeys the request. Inspect the recorded event order, the cancellation state and the terminal oracle separately. The C07 family is especially diagnostic because all forty M12 core failures cluster there; a pooled success rate would hide that pattern.",
         "04-deliberation-allocation": "A planner response is a proposal with measured cost, not an automatic improvement. The fast controller observes a bounded candidate set; the planner sees only the request allowed by its interface and may return a late, invalid or unused answer. The relevant comparison is paired on the same features and causal history, then charged for elapsed planner time. Neuraxis's fitted gate had only seven positive labels among 228 states and selected threshold 1.01, which means it never crossed the delegation threshold. This is a negative result about this training and selection procedure, not proof that all fast/slow systems fail. A configured local Ollama model is optional and must never be confused with the frozen planner traces.",
-        "05-evaluation-and-transfer": "The core suite contains 14,400 indexed episodes, but the ten seed labels do not create ten independent task designs when outcomes repeat exactly. Hashing verifies bytes and identities; it does not make a task representative. The semantic-transfer lane changes operation names and compositions, while structural transfer and matched routing are separate evidence lanes with their own lineage. Keep the denominators separate and inspect failures by family before averaging. The published data show a saturated core in which five methods solve all 1,200 outcomes, and a small semantic sample where M04 outperforms M12. This weakens a superiority claim rather than demonstrating that any one method is universally best.",
+        "05-evaluation-and-transfer": "The core suite contains 14,400 indexed episodes, but the ten seed labels do not create ten independent task designs when outcomes repeat exactly. Hashing verifies bytes and identities; it does not make a task representative. The semantic-transfer lane changes operation names and compositions, while structural transfer and matched routing are separate evidence lanes with their own lineage. Keep the denominators separate and inspect failures by family before averaging. The published data show a saturated core in which seven methods (M01-M05 and M10-M11) solve all 1,200 outcomes, and a small semantic sample where M04 outperforms M12. This weakens a superiority claim rather than demonstrating that any one method is universally best.",
         "06-ablation-and-export-parity": "An ablation asks whether removing one declared component changes an outcome under the tested protocol. The four Neuraxis M12 ablations preserve the same 1,160 of 1,200 core successes as the full method, so these experiments show no measured success contribution for memory, effects, deferral or invalidation. That equality is not proof that the components never matter; the case suite may not create the needed opportunities. Export parity instead compares native predictions with reference values over a finite vector set and a stated tolerance. Passing parity reduces implementation-drift risk for those inputs, but says nothing about calibration, task success, robustness, authority checks or untested values.",
     },
     "es": {
@@ -410,7 +410,7 @@ METHOD_NOTES = {
         "02-learned-action-policies": "Un puntuador candidato asigna preferencias a características de cada candidato admisible; la calibración cambia la interpretación de puntajes, pero no demuestra beneficio causal. Los modelos logístico M03 y de árboles potenciados M04 heredan la distribución de entrenamiento, la construcción de etiquetas y la partición retenida. La acción sigue verificándose contra el conjunto admisible actual antes de ejecutarse. Esto importa cuando un candidato tiene alta probabilidad prevista, pero su revisión de recurso caducó o carece de capacidad. El ejemplo usa una sola observación C05 congelada para hacer inspeccionable el camino de características a elección. No mide la calidad de calibración: para eso se necesitan registros retenidos y un análisis de fiabilidad por grupos independientes.",
         "03-sequential-control": "La secuencia de acciones importa porque cada operación cambia la observación siguiente. Las políticas recurrentes pueden conservar estado oculto dentro de un episodio; PPO aprende transiciones descontadas y la búsqueda acotada predice consecuencias. Son mecanismos con supuestos distintos sobre memoria, recompensas y error del modelo. La cancelación agrega una condición de terminación crítica: alcanzar después una poscondición exitosa tras ignorar la cancelación no equivale a obedecerla. Inspecciona por separado el orden de eventos, el estado de cancelación y el oráculo terminal. La familia C07 es diagnóstica porque los cuarenta fallos centrales de M12 se agrupan allí; el éxito agregado escondería ese patrón.",
         "04-deliberation-allocation": "La respuesta de un planificador es una propuesta con costo medido, no una mejora automática. El controlador rápido observa candidatos acotados; el planificador recibe solo la solicitud permitida por su interfaz y puede devolver una respuesta tardía, inválida o no utilizada. La comparación pertinente se empareja por características e historia causal, y luego cobra el tiempo transcurrido del planificador. La puerta ajustada de Neuraxis tuvo solo siete etiquetas positivas entre 228 estados y seleccionó umbral 1,01, por lo que nunca superó el umbral de delegación. Es un resultado negativo de este ajuste y selección, no una prueba de que todo sistema rápido/lento falle. Ollama local es opcional y no debe confundirse con las trazas congeladas del planificador.",
-        "05-evaluation-and-transfer": "El núcleo contiene 14.400 episodios indexados, pero diez etiquetas de semilla no crean diez diseños independientes cuando los resultados se repiten exactamente. El hash verifica bytes e identidades; no vuelve representativa una tarea. La transferencia semántica cambia nombres y composiciones de operaciones, mientras la transferencia estructural y la ruta emparejada son carriles separados con su propio linaje. Mantén separados los denominadores e inspecciona fallos por familia antes de promediar. Los datos publicados muestran un núcleo saturado donde cinco métodos resuelven los 1.200 resultados y una pequeña muestra semántica donde M04 supera a M12. Esto debilita una afirmación de superioridad; no demuestra que un método sea universalmente mejor.",
+        "05-evaluation-and-transfer": "El núcleo contiene 14.400 episodios indexados, pero diez etiquetas de semilla no crean diez diseños independientes cuando los resultados se repiten exactamente. El hash verifica bytes e identidades; no vuelve representativa una tarea. La transferencia semántica cambia nombres y composiciones de operaciones, mientras la transferencia estructural y la ruta emparejada son carriles separados con su propio linaje. Mantén separados los denominadores e inspecciona fallos por familia antes de promediar. Los datos publicados muestran un núcleo saturado donde siete métodos (M01-M05 y M10-M11) resuelven los 1.200 resultados y una pequeña muestra semántica donde M04 supera a M12. Esto debilita una afirmación de superioridad; no demuestra que un método sea universalmente mejor.",
         "06-ablation-and-export-parity": "Una ablación pregunta si quitar un componente declarado cambia resultados bajo el protocolo probado. Las cuatro ablaciones M12 de Neuraxis mantienen los mismos 1.160 éxitos de 1.200 que el método completo; por tanto, estos experimentos no miden contribución al éxito de memoria, efectos, aplazamiento o invalidación. La igualdad no prueba que esos componentes nunca importen: quizá los casos no crean las oportunidades necesarias. La paridad de exportación compara predicciones nativas con valores de referencia en un conjunto finito de vectores y tolerancia declarada. Pasar reduce el riesgo de deriva de implementación para esas entradas, pero no informa calibración, éxito, robustez, autorización ni valores no probados.",
     },
 }
@@ -613,6 +613,33 @@ def public_notebook_language(text: str, lang: str) -> str:
     for pattern, replacement in replacements:
         text = re.sub(pattern, replacement, text)
     return text
+
+
+def transform_notebook_markdown(text: str, topic: str, level: int, lang: str) -> str:
+    """Localize prose without merging Markdown headings into the following paragraph."""
+    chunks: list[tuple[str, bool]] = []
+    prose: list[str] = []
+    in_fence = False
+
+    def flush_prose() -> None:
+        if prose:
+            value = public_notebook_language(scope_prose("\n".join(prose), topic, level, lang), lang)
+            if value:
+                chunks.append((value, False))
+            prose.clear()
+
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            flush_prose()
+            in_fence = not in_fence
+            chunks.append((line.rstrip(), True))
+        elif not in_fence and re.match(r"^#{1,6}\s+", line):
+            flush_prose()
+            chunks.append((line.rstrip(), True))
+        else:
+            prose.append(line)
+    flush_prose()
+    return "\n\n".join(value for value, _ in chunks).rstrip() + "\n"
 
 
 def clean_notebook(nb: dict, topic: str, level: int, lang: str) -> None:
@@ -1675,7 +1702,7 @@ def rebuild(root: Path) -> int:
             # Repair all learner-visible copy, including copied template cells and titles.
             for item in nb["cells"]:
                 if item["cell_type"] == "markdown":
-                    item["source"] = public_notebook_language(scope_prose(source_of(item), topic, level, lang), lang).splitlines(keepends=True)
+                    item["source"] = transform_notebook_markdown(source_of(item), topic, level, lang).splitlines(keepends=True)
             title = "Comparison of prior methods" if lang == "en" else "Comparación de métodos previos"
             if level == 4:
                 title = "Resource-versioned metacontrol evidence" if lang == "en" else "Evidencia de metacontrol versionado por recursos"
@@ -1709,15 +1736,15 @@ def rebuild(root: Path) -> int:
                 ):
                     continue
                 if item["cell_type"] == "markdown" and (
-                    "### Check the pinned analysis environment" in text
-                    or "Comprueba las versiones fijadas del entorno." in text
-                    or "### Inspect the original decisions and outcomes" in text
-                    or "Inspecciona las decisiones y resultados originales" in text
-                    or "### Execute the released policies and compare the run" in text
-                    or "### Ejecuta las políticas publicadas y compara la corrida" in text
-                    or "### Compare the full sequence, not only the first action" in text
-                    or "### Compara la secuencia completa y no solo la primera acción" in text
-                    or "### Verify the audit and each trace's bytes" in text
+                    text.lstrip().startswith("### Check the pinned analysis environment")
+                    or text.lstrip().startswith("Comprueba las versiones fijadas del entorno.")
+                    or text.lstrip().startswith("### Inspect the original decisions and outcomes")
+                    or text.lstrip().startswith("Inspecciona las decisiones y resultados originales")
+                    or text.lstrip().startswith("### Execute the released policies and compare the run")
+                    or text.lstrip().startswith("### Ejecuta las políticas publicadas y compara la corrida")
+                    or text.lstrip().startswith("### Compare the full sequence, not only the first action")
+                    or text.lstrip().startswith("### Compara la secuencia completa y no solo la primera acción")
+                    or text.lstrip().startswith("### Verify the audit and each trace's bytes")
                 ):
                     continue
                 new_cells.append(item)
@@ -1754,7 +1781,7 @@ def rebuild(root: Path) -> int:
             insertion_idx = next(
                 i for i, item in enumerate(cells)
                 if item["cell_type"] == "markdown" and re.search(
-                    r"^## (?:State of the art|Estado del arte)\s*$"
+                    r"^## (?:Comparison|Comparación)\s*$"
                     if level == 3 else r"^## (?:Results|Resultados)\s*$",
                     source_of(item), re.M
                 )
@@ -1769,7 +1796,7 @@ def rebuild(root: Path) -> int:
                 state_idx = next(
                     i for i, item in enumerate(cells)
                     if item["cell_type"] == "markdown" and re.search(
-                        r"^## (?:Prior methods and evidence|Métodos previos y evidencia)\s*$", source_of(item), re.M
+                        r"^## (?:Comparison|Comparación)\s*$", source_of(item), re.M
                     )
                 )
                 sota_cells = [

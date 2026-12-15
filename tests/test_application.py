@@ -48,6 +48,25 @@ def test_artifact_validator_rejects_empty_or_incomplete_matrix(tmp_path):
         validator.validate(tmp_path)
 
 
+def test_perfect_method_claim_guard_uses_the_audited_method_count(tmp_path):
+    validator = module(ROOT / "scripts" / "check_artifacts.py")
+    en = tmp_path / "notebooks" / "en" / "lesson.ipynb"
+    es = tmp_path / "notebooks" / "es" / "leccion.ipynb"
+    en.parent.mkdir(parents=True)
+    es.parent.mkdir(parents=True)
+    en.write_text('"seven methods solve every core episode"', encoding="utf-8")
+    es.write_text('"cinco métodos que resuelven los 1.200 episodios"', encoding="utf-8")
+
+    findings = validator.perfect_method_claim_findings(tmp_path, ["M01", "M02", "M03", "M04", "M05", "M10", "M11"])
+
+    assert len(findings) == 1
+    assert "leccion.ipynb: says 5 perfect methods; artifacts show 7" in findings[0]
+    es.write_text('"siete métodos que resuelven los 1.200 episodios"', encoding="utf-8")
+    assert validator.perfect_method_claim_findings(
+        tmp_path, ["M01", "M02", "M03", "M04", "M05", "M10", "M11"]
+    ) == []
+
+
 def test_local_composition_routes_both_authority_domains(monkeypatch, tmp_path):
     monkeypatch.setenv("REFLEXMESH_LOCAL_TOKEN", "integration-token-with-more-than-24-characters")
     monkeypatch.setenv("NEURAXIS_OPERATIONS_ROOT", str(tmp_path))
