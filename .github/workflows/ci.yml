@@ -39,7 +39,7 @@ jobs:
               : > "$changed_file"
             fi
           fi
-          if grep -q '^full=true$' "$GITHUB_OUTPUT"; then
+          if grep -q '^scan_all=true$' "$GITHUB_OUTPUT"; then
             echo "CAOS_CI_CHANGED_FILES=" >> "$GITHUB_ENV"
           else
             echo "CAOS_CI_CHANGED_FILES=$changed_file" >> "$GITHUB_ENV"

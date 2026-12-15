@@ -17,24 +17,24 @@ CONTENT_FILES = {"README.md", "CONTRIBUTING.md", "CHANGELOG.md"}
 
 def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
     if force_full or not paths:
-        return {"full": True, "content": False, "frontend": False}
+        return {"full": True, "content": False, "frontend": False, "scan_all": True}
     content = False
     frontend = False
     for raw in paths:
         if "\n" in raw or "\r" in raw:
-            return {"full": True, "content": False, "frontend": False}
+            return {"full": True, "content": False, "frontend": False, "scan_all": True}
         path = raw.replace("\\", "/")
         if path.startswith("./"):
             path = path[2:]
         if path.startswith("docs/design/"):
-            return {"full": True, "content": False, "frontend": False}
+            return {"full": True, "content": False, "frontend": False, "scan_all": False}
         if path in CONTENT_FILES or path.startswith(("docs/", "manuscripts/", "notebooks/")):
             content = True
         elif path.startswith("frontend/"):
             frontend = True
         else:
-            return {"full": True, "content": False, "frontend": False}
-    return {"full": False, "content": content, "frontend": frontend}
+            return {"full": True, "content": False, "frontend": False, "scan_all": False}
+    return {"full": False, "content": content, "frontend": frontend, "scan_all": False}
 
 
 def changed_paths(base: str, head: str, root: Path) -> list[str] | None:
@@ -66,6 +66,7 @@ def main() -> int:
             for key, value in scope.items():
                 output.write(f"{key}={'true' if value else 'false'}\n")
     print("CI scope: " + ("full" if scope["full"] else ", ".join(k for k in ("content", "frontend") if scope[k])))
+    print("Repository-wide text scans: " + ("all tracked files" if scope["scan_all"] else "changed files"))
     if paths is None:
         print("Base/head diff unavailable or manual dispatch; selecting full validation.")
     else:

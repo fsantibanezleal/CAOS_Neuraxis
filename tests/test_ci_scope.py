@@ -16,6 +16,7 @@ def test_content_changes_select_documentation_gates_only():
         "full": False,
         "content": True,
         "frontend": False,
+        "scan_all": False,
     }
 
 
@@ -24,6 +25,7 @@ def test_root_project_documentation_selects_content_gates():
         "full": False,
         "content": True,
         "frontend": False,
+        "scan_all": False,
     }
 
 
@@ -32,6 +34,7 @@ def test_frontend_changes_select_frontend_gates_only():
         "full": False,
         "content": False,
         "frontend": True,
+        "scan_all": False,
     }
 
 
@@ -40,17 +43,29 @@ def test_mixed_content_and_frontend_changes_select_both_lanes():
         "full": False,
         "content": True,
         "frontend": True,
+        "scan_all": False,
     }
 
 
 def test_unknown_or_empty_change_set_fails_closed():
-    expected = {"full": True, "content": False, "frontend": False}
+    expected = {"full": True, "content": False, "frontend": False, "scan_all": False}
     assert ci_scope.classify(["scripts/ci_scope.py"]) == expected
     assert ci_scope.classify(["product.json"]) == expected
     assert ci_scope.classify(["docs/design/SDD.md"]) == expected
     assert ci_scope.classify(["docs/design/features/static-release/requirements.md"]) == expected
-    assert ci_scope.classify([]) == expected
-    assert ci_scope.classify(["frontend/src/app.tsx"], force_full=True) == expected
+    assert ci_scope.classify([]) == {**expected, "scan_all": True}
+    assert ci_scope.classify(["\nmalformed-path"], force_full=False) == {
+        "full": True,
+        "content": False,
+        "frontend": False,
+        "scan_all": True,
+    }
+    assert ci_scope.classify(["frontend/src/app.tsx"], force_full=True) == {
+        "full": True,
+        "content": False,
+        "frontend": False,
+        "scan_all": True,
+    }
 
 
 def test_missing_or_unreachable_base_fails_closed():
