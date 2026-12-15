@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from dataclasses import replace
 
 import pytest
@@ -9,7 +11,7 @@ from reflexmesh._native import BrokerError
 from reflexmesh.runtime import Runtime
 
 from pipeline.dynamic_environments import DynamicFamilyAdapter
-from pipeline.dynamic_families import family_registry, generate_scenario
+from pipeline.dynamic_families import family_registry, generate_scenario, validate_scenario
 from pipeline.dynamic_runner import DynamicEpisodeRunner, EpisodeIdentity, ExecutionLineage, RunBudget, ScheduledEvent
 
 TEST_ONLY_KEY = b"dynamic-environment-fixture-key-32-bytes-minimum"
@@ -101,6 +103,54 @@ def test_each_domain_runs_real_effects_through_reflexmesh(registration, tmp_path
             remote = environment._http_request("GET", "/status")
             assert remote["status"] == "completed"
             assert remote["transition_count"] == 1
+    finally:
+        environment.close()
+        runtime.close()
+
+
+@pytest.mark.parametrize("registration", [row for row in family_registry() if row.split == "pilot"], ids=lambda row: row.blueprint.domain)
+def test_family_actions_bind_only_declared_resource_reads_and_writes(registration, tmp_path):
+    scenario = _scenario(registration)
+    runtime, environment = _open(registration, scenario, tmp_path / registration.blueprint.domain)
+    try:
+        for action in scenario.public_actions:
+            expected = {resource: "read" for resource in action["reads"]}
+            expected.update({resource: "write" for resource in action["writes"]})
+            assert environment._action_access[action["id"]] == expected
+            assert environment._action_arguments[action["id"]]["resources"] == sorted(expected)
+            assert scenario.public_state["resource_roles"].keys() >= expected.keys()
+            unrelated = next(
+                resource_id for resource_id, role in scenario.public_state["resource_roles"].items()
+                if role == "unrelated_resource"
+            )
+            assert unrelated not in expected
+    finally:
+        environment.close()
+        runtime.close()
+
+
+def test_family_contract_rejects_missing_or_unregistered_read_sets():
+    registration = _registration("file_transform")
+    scenario = _scenario(registration)
+    action = dict(scenario.public_actions[0])
+    del action["reads"]
+    with pytest.raises(ValueError, match="explicit resource reads"):
+        validate_scenario(registration, replace(scenario, public_actions=(action, *scenario.public_actions[1:])))
+    action = dict(scenario.public_actions[0])
+    action["reads"] = ["not-a-registered-resource"]
+    with pytest.raises(ValueError, match="unregistered resource"):
+        validate_scenario(registration, replace(scenario, public_actions=(action, *scenario.public_actions[1:])))
+
+
+def test_effect_handler_fails_closed_on_undeclared_resource_access(tmp_path):
+    registration = _registration("file_transform")
+    scenario = _scenario(registration)
+    runtime, environment = _open(registration, scenario, tmp_path / "undeclared-read")
+    try:
+        patch_id = next(resource for resource, role in scenario.public_state["resource_roles"].items() if role == "patch")
+        environment._action_access["rebase_patch"].pop(patch_id)
+        with pytest.raises(PermissionError, match="undeclared read"):
+            environment._execute("rebase_patch", threading.Event())
     finally:
         environment.close()
         runtime.close()
@@ -205,6 +255,81 @@ def test_event_factor_changes_domain_state_and_receipt(outcome, tmp_path):
         assert receipt.detail["outcome"] == outcome
         assert (after > before) is (outcome in {"success", "delayed", "unknown"})
         assert receipt.applied is (outcome not in {"failure", "duplicate", "stale"})
+    finally:
+        environment.close()
+        runtime.close()
+
+
+def test_opt_in_exposure_adapter_records_atomic_resource_revision_writes(tmp_path):
+    class Recorder:
+        def __init__(self):
+            self.calls = []
+
+        def begin(self, window_id, **kwargs):
+            self.calls.append(("begin", window_id, kwargs))
+
+        def observe_revision(self, window_id, **kwargs):
+            self.calls.append(("revision", window_id, kwargs))
+
+        def finish(self, window_id, **kwargs):
+            self.calls.append(("finish", window_id, kwargs))
+            return {"schema_version": "hazard-exposure/1.0.0", "complete": True}
+
+    registration = _registration("file_transform")
+    scenario = _scenario(registration, outcome="success", timing="before_dispatch")
+    runtime, environment = _open(registration, scenario, tmp_path / "exposure")
+    recorder = Recorder()
+    try:
+        window = environment.begin_exposure_capture(
+            recorder,
+            family_uuid="c26cf121-c78e-42b3-9b97-07e846e95a3e",
+            episode_uuid="a3e8dcaf-769f-4955-a487-507b3ebc1b7c",
+            context="M01",
+        )
+        role = "source"
+        value = environment._read(role)
+        value["data"]["probe"] = "engineering-only"
+        environment._write(role, value)
+        record = environment.finish_exposure_capture(outcome_status="completed_verified")
+        revision_event = next(row for row in recorder.calls if row[0] == "revision")
+        assert revision_event[1] == window
+        assert revision_event[2]["source_id"] == "dynamic_resource_revisions"
+        assert revision_event[2]["source_sequence"] == 1
+        initial_revision = recorder.calls[0][2]["resources"][scenario.event["resource_id"]]
+        assert revision_event[2]["revision"] == initial_revision + 1
+        assert record["capture_scope"] == "synthetic_engineering_only"
+        assert record["instrumentation_errors"] == []
+    finally:
+        environment.close()
+        runtime.close()
+
+
+def test_reflexmesh_exposure_recorder_accepts_the_real_simulator_revision_stream(tmp_path):
+    from pipeline.dynamic_environments import new_dynamic_exposure_recorder
+
+    try:
+        recorder = new_dynamic_exposure_recorder()
+    except RuntimeError as error:
+        pytest.skip(str(error))
+    registration = _registration("file_transform")
+    scenario = _scenario(registration, outcome="success", timing="before_dispatch")
+    runtime, environment = _open(registration, scenario, tmp_path / "real-recorder")
+    try:
+        environment.begin_exposure_capture(
+            recorder,
+            family_uuid="c26cf121-c78e-42b3-9b97-07e846e95a3e",
+            episode_uuid="a3e8dcaf-769f-4955-a487-507b3ebc1b7c",
+            context="M01",
+        )
+        resource = environment._read("source")
+        resource["data"]["probe"] = "synthetic"
+        environment._write("source", resource)
+        time.sleep(0.001)  # Ensure the measured interval exceeds the host clock's resolution.
+        record = environment.finish_exposure_capture(outcome_status="completed_verified")
+        assert record["complete"] is True, record
+        assert record["event_count"] == 1
+        assert record["source_schema_sha256"]
+        assert record["capture_scope"] == "synthetic_engineering_only"
     finally:
         environment.close()
         runtime.close()

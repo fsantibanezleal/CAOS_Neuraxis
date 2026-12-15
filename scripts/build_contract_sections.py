@@ -35,6 +35,7 @@ INTERPRETATION = {
     "event-response-audit": "This post-hoc analysis scores response selection, event invariants, re-verification, and final completion on an existing frozen test split. The contract records its source artifact and contract definitions so that the evaluator can recompute the 4,320-episode analysis. Because the event rules were authored after the original benchmark, the result is exploratory rather than a preregistered comparison. Counts for observed events and eligible episodes are kept separate; a missing event does not count as a correct response or as a task failure by itself.",
     "event-response-index": "The index binds the exploratory event-response report to its byte digest, source episode count, case list, and study identity. The checker verifies both the report hash and the frozen source count before showing any result. This prevents a recomputed report from being mistaken for the exact artifact currently referenced by the product. If the index or report is missing, the audit view becomes unavailable instead of displaying an older cached summary as current evidence.",
     "dynamic-episode-evidence": "This contract defines the prospective dynamic runner's per-condition evidence record: split and family identity, tool-schema lineage, common budget and event-schedule digests, implementation and checkpoint lineage, public observations, decisions, event outcomes, native effect records, independent verification, failures, and resource counters. The runner labels these as engineering runs and does not treat a valid hash or schema as pilot evidence. Matched-block verification rejects missing or duplicate methods, changed schedules or budgets, mismatched family/environment/runtime lineage, and altered content. This executable boundary makes prospective execution auditable, while independent family authorship, reviewed evaluators, pilot evidence, and the locked holdout protocol remain separate requirements.",
+    "synthetic-exposure-capture": "The optional exposure sidecar binds a privacy-bounded resource revision stream to one synthetic engineering episode without changing the episode's established evidence contract. The recorder checks ordered source sequences, per-resource revision progression, and opening and closing watermarks; a gap or unverified outcome censors the row. Per-window keyed resource digests prevent raw resource identifiers and cross-episode identifiers from leaving the source adapter. This simulator stream is engineering instrumentation only: it cannot estimate real production hazard, establish training validity, or support efficacy claims. The sidecar is linked to its episode by the episode content digest and is omitted entirely when capture is not enabled.",
 }
 
 
@@ -154,8 +155,8 @@ Table~\ref{{{field_label}}} enumerates the schema's top-level fields, requiredne
 
 def main() -> None:
     rows = read_catalog()
-    if len(rows) != 22 or set(r[0] for r in rows) != set(INTERPRETATION):
-        raise SystemExit(f"expected the 22 catalog contracts and interpretations; found {len(rows)}")
+    if len(rows) != 23 or set(r[0] for r in rows) != set(INTERPRETATION):
+        raise SystemExit(f"expected the 23 catalog contracts and interpretations; found {len(rows)}")
     OUTPUT.write_text("\n\n".join(build(row) for row in rows), encoding="utf-8", newline="\n")
     print(f"generated detailed field-level chapters for {len(rows)} contracts")
 

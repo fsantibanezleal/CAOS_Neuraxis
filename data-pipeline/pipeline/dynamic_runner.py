@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import logging
 import multiprocessing
 import os
 import re
@@ -537,10 +538,17 @@ class DynamicEpisodeRunner:
         events: Sequence[ScheduledEvent],
         budget: RunBudget,
         lineage: ExecutionLineage,
+        *,
+        exposure_recorder: Any | None = None,
+        exposure_ids: Mapping[str, str] | None = None,
     ) -> dict[str, Any]:
         if not condition_id or policy.condition_id != condition_id:
             raise ValueError("condition identity must match the policy adapter")
         _safe_identifier(condition_id, "condition_id")
+        if (exposure_recorder is None) != (exposure_ids is None):
+            raise ValueError("exposure_recorder and exposure_ids must be supplied together")
+        if exposure_ids is not None and set(exposure_ids) != {"family_uuid", "episode_uuid"}:
+            raise ValueError("exposure_ids must contain family_uuid and episode_uuid")
         if family.family_id != identity.family_id or family.tool_schema_lineage != identity.tool_schema_lineage:
             raise ValueError("family or tool-schema lineage differs from registered identity")
         key = (identity.family_id, identity.composition_id, condition_id)
@@ -565,6 +573,8 @@ class DynamicEpisodeRunner:
         verification: dict[str, Any] = {"verified": False, "success": False, "reason": "not_run"}
         failure: dict[str, str] | None = None
         environment: EpisodeEnvironment | None = None
+        exposure_started = False
+        exposure_capture: dict[str, Any] | None = None
 
         def apply(event: ScheduledEvent) -> None:
             try:
@@ -587,6 +597,17 @@ class DynamicEpisodeRunner:
             else:
                 policy.reset(identity.composition_id)
             environment = family.open_episode(identity, runtime)
+            if exposure_recorder is not None:
+                begin_capture = getattr(environment, "begin_exposure_capture", None)
+                if not callable(begin_capture):
+                    raise TypeError("environment does not provide a trusted exposure source adapter")
+                begin_capture(
+                    exposure_recorder,
+                    family_uuid=exposure_ids["family_uuid"],  # type: ignore[index]
+                    episode_uuid=exposure_ids["episode_uuid"],  # type: ignore[index]
+                    context=condition_id,
+                )
+                exposure_started = True
             bind_environment = getattr(policy, "bind_environment", None)
             if callable(bind_environment):
                 bind_environment(environment)
@@ -749,6 +770,19 @@ class DynamicEpisodeRunner:
                 except Exception as error:
                     failure = {"phase": "policy_close", "type": type(error).__name__, "message": str(error)[:1000]}
                     status = "policy_close_error"
+            if exposure_started and environment is not None:
+                finish_capture = getattr(environment, "finish_exposure_capture", None)
+                try:
+                    if not callable(finish_capture):
+                        raise TypeError("environment lost its exposure finalizer")
+                    if verification.get("verified") is True:
+                        exposure_outcome = "completed_verified" if verification.get("success") is True else "failed_verified"
+                    else:
+                        exposure_outcome = status
+                    exposure_capture = finish_capture(outcome_status=exposure_outcome)
+                except Exception as error:
+                    # Optional data capture must not change the task outcome.
+                    exposure_capture = {"capture_error": type(error).__name__}
 
         payload: dict[str, Any] = {
             "schema": SCHEMA_VERSION,
@@ -780,6 +814,57 @@ class DynamicEpisodeRunner:
         if output.exists():
             raise FileExistsError(f"episode output already exists: {output.name}")
         output.write_bytes(encoded + b"\n")
+        if exposure_capture is not None:
+            sidecar: dict[str, Any] = {
+                "schema": "synthetic-exposure-capture/1.0.0",
+                "record_kind": "engineering_exposure",
+                "capture_scope": "synthetic_engineering_only",
+                "identity": asdict(identity),
+                "condition_id": condition_id,
+                "episode_content_sha256": payload["content_sha256"],
+            }
+            capture_fields = {
+                "schema_version",
+                "family_id",
+                "episode_id",
+                "context",
+                "duration_ms",
+                "event_count",
+                "complete",
+                "censor_reason",
+                "source_schema_sha256",
+                "event_stream_sha256",
+                "instrumentation_errors",
+                "capture_scope",
+            }
+            required_capture_fields = capture_fields - {"instrumentation_errors"}
+            if (
+                set(exposure_capture) - capture_fields
+                or not required_capture_fields.issubset(exposure_capture)
+                or exposure_capture.get("capture_scope") != "synthetic_engineering_only"
+            ):
+                sidecar["capture_error"] = exposure_capture.get("capture_error", "invalid_or_unsafe_capture_record")
+            else:
+                sidecar.update({key: value for key, value in exposure_capture.items() if key in capture_fields})
+            sidecar["content_sha256"] = digest(sidecar)
+            sidecar_path = output.with_name(output.stem + ".exposure.json")
+            pending_path = sidecar_path.with_suffix(sidecar_path.suffix + ".pending")
+            try:
+                if sidecar_path.exists():
+                    raise FileExistsError(f"exposure sidecar already exists: {sidecar_path.name}")
+                pending_path.write_bytes(canonical_json(sidecar) + b"\n")
+                os.replace(pending_path, sidecar_path)
+            except Exception as error:
+                try:
+                    pending_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                # The hash-bound episode is authoritative. Optional exposure
+                # instrumentation must not turn an executed, persisted episode
+                # into an apparent runner failure or invite a duplicate retry.
+                logging.getLogger(__name__).warning(
+                    f"episode persisted, but optional exposure sidecar was not: {type(error).__name__}: {error}",
+                )
         return payload
 
     @staticmethod

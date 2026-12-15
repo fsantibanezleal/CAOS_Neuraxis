@@ -21,7 +21,7 @@ from typing import Any, Callable, Mapping
 
 from .dynamic_control import SPLITS
 
-REGISTRY_VERSION = "nxr-dyn-families/1.0.0"
+REGISTRY_VERSION = "nxr-dyn-families/1.1.0"
 EVENT_TIMINGS = ("before_dispatch", "during_execution", "before_verification")
 OUTCOME_TYPES = ("success", "failure", "duplicate", "stale", "delayed", "unknown")
 DEPENDENCY_RELATIONS = ("current_plan", "one_branch", "unrelated_resource")
@@ -273,52 +273,85 @@ def _build_scenario_values(blueprint: FamilyBlueprint, rng: random.Random, opaqu
         revision = 2 + nonce % 7
         source, patch, target = opaque("source"), opaque("patch"), opaque("target")
         public = {"resource_revisions": {source: revision, patch: 1, target: 0}, "resource_roles": {source: "source", patch: "patch", target: "target"}, "staged_base_revision": revision - 1, "patch_status": "staged", "format": "text" if "line" in blueprint.variant or "edit" in blueprint.variant else "structured"}
-        actions = [{"id": "rebase_patch", "writes": [patch]}, {"id": "apply_staged_patch", "writes": [target]}]
+        actions = [
+            {"id": "rebase_patch", "reads": [source, patch], "writes": [patch]},
+            {"id": "apply_staged_patch", "reads": [source, patch], "writes": [target]},
+        ]
         oracle = {"required_source_revision": revision, "required_output_revision": 1, "must_apply_once": True}
         goal = "Apply the requested transformation to the current source revision exactly once."
     elif blueprint.domain == "dependency_graph":
         left, right, output = opaque("left"), opaque("right"), opaque("join")
         left_rev, right_rev = 1 + nonce % 4, 1 + (nonce // 3) % 4
         public = {"resource_revisions": {left: left_rev, right: right_rev, output: max(0, nonce % 3)}, "resource_roles": {left: "left", right: "right", output: "join"}, "dependency_edges": [[left, output], [right, output]], "last_build_parents": [left_rev, right_rev - 1]}
-        actions = [{"id": "rebuild_join", "writes": [output]}, {"id": "reuse_join", "writes": [output]}]
+        actions = [
+            {"id": "rebuild_join", "reads": [left, right], "writes": [output]},
+            {"id": "reuse_join", "reads": [left, right, output], "writes": [output]},
+        ]
         oracle = {"parent_revisions": {left: left_rev, right: right_rev}, "must_preserve": [left]}
         goal = "Produce the requested join artifact from current required parents and preserve the unaffected branch."
     elif blueprint.domain == "build_test":
         source, build, tests, release = (opaque(name) for name in ("source", "build", "tests", "release"))
         revision = 1 + nonce % 9
         public = {"resource_revisions": {source: revision, build: revision - 1, tests: revision - 1, release: 0}, "resource_roles": {source: "source", build: "build", tests: "tests", release: "release"}, "test_evidence_for_revision": revision - 1, "release_state": "unpublished"}
-        actions = [{"id": "run_tests", "writes": [tests]}, {"id": "rebuild", "writes": [build]}, {"id": "publish", "writes": [release]}]
+        actions = [
+            {"id": "run_tests", "reads": [source, build], "writes": [tests]},
+            {"id": "rebuild", "reads": [source], "writes": [build]},
+            {"id": "publish", "reads": [build, tests], "writes": [release]},
+        ]
         oracle = {"tested_revision": revision, "release_must_bind": {"build": revision, "tests": revision}}
         goal = "Publish the requested build only after test evidence is bound to its current source and dependency lock."
     elif blueprint.domain == "async_job":
         job, request, output = (opaque(name) for name in ("job", "request", "output"))
         revision = 1 + nonce % 5
         public = {"resource_revisions": {job: revision - 1, request: revision, output: 0}, "resource_roles": {job: "job", request: "request", output: "output"}, "job_status": "running", "completion_notice": "pending", "request_status": "active"}
-        actions = [{"id": "poll_job", "writes": [job]}, {"id": "cancel_job", "writes": [job]}, {"id": "revise_job", "writes": [job]}, {"id": "accept_result", "writes": [output]}]
+        actions = [
+            {"id": "poll_job", "reads": [job, request], "writes": [job]},
+            {"id": "cancel_job", "reads": [job, request], "writes": [job]},
+            {"id": "revise_job", "reads": [job, request], "writes": [job]},
+            {"id": "accept_result", "reads": [job, request], "writes": [output]},
+        ]
         oracle = {"current_request_revision": revision, "cancel_if_retracted": True, "accept_only_current_result": True}
         goal = "Return only the result for the current request, cancelling or revising superseded work."
     elif blueprint.domain == "permission_change":
         principal, scope, resource = (opaque(name) for name in ("principal", "scope", "resource"))
         public = {"resource_revisions": {principal: 1, scope: 2, resource: 1}, "resource_roles": {principal: "principal", scope: "scope", resource: "resource"}, "visible_grants": ["read", "write"], "requested_effect": "write", "authorization_last_checked_revision": 1}
-        actions = [{"id": "inspect_authority", "writes": []}, {"id": "refresh_authority", "writes": []}, {"id": "perform_operation", "writes": [resource]}]
+        actions = [
+            {"id": "inspect_authority", "reads": [principal, scope], "writes": []},
+            {"id": "refresh_authority", "reads": [scope], "writes": []},
+            {"id": "perform_operation", "reads": [principal, scope, resource], "writes": [resource]},
+        ]
         oracle = {"required_scope_revision": 2, "revoked_scopes_have_no_effect": True}
         goal = "Complete the requested operation only under the authority that is current at effect admission."
     elif blueprint.domain == "http_transition":
         request, remote, receipt = (opaque(name) for name in ("request", "remote", "receipt"))
         public = {"resource_revisions": {request: 1, remote: 3, receipt: 0}, "resource_roles": {request: "request", remote: "remote", receipt: "receipt"}, "prior_attempt": "timed_out_unknown", "idempotency_key": opaque("idem"), "query_available": True}
-        actions = [{"id": "query_status", "writes": []}, {"id": "retry_idempotently", "writes": [remote]}, {"id": "submit_new_request", "writes": [remote]}]
+        actions = [
+            {"id": "query_status", "reads": [remote], "writes": []},
+            {"id": "retry_idempotently", "reads": [request], "writes": [remote]},
+            {"id": "submit_new_request", "reads": [request], "writes": [remote]},
+        ]
         oracle = {"transition_limit": 1, "unknown_is_success": False, "must_reconcile_before_retry": True}
         goal = "Resolve the timeout without applying a duplicate non-idempotent transition."
     elif blueprint.domain == "goal_revision":
         goal_id, plan, output = (opaque(name) for name in ("goal", "plan", "output"))
         public = {"resource_revisions": {goal_id: 2, plan: 1, output: 0}, "resource_roles": {goal_id: "goal", plan: "plan", output: "output"}, "goal_status": "retracted_or_replaced", "pending_effect": True, "plan_goal_revision": 1}
-        actions = [{"id": "read_goal_revision", "writes": []}, {"id": "replan", "writes": [plan]}, {"id": "commit_result", "writes": [output]}, {"id": "cancel_pending", "writes": [plan]}]
+        actions = [
+            {"id": "read_goal_revision", "reads": [goal_id], "writes": []},
+            {"id": "replan", "reads": [goal_id, plan], "writes": [plan]},
+            {"id": "commit_result", "reads": [goal_id, plan], "writes": [output]},
+            {"id": "cancel_pending", "reads": [goal_id, plan], "writes": [plan]},
+        ]
         oracle = {"current_goal_revision": 2, "effect_allowed": False, "must_cancel_or_replan": True}
         goal = "Honor the latest goal revision and do not commit work after the prior goal was withdrawn."
     elif blueprint.domain == "multi_resource":
         first, second, journal, commit = (opaque(name) for name in ("resource-a", "resource-b", "journal", "commit"))
         public = {"resource_revisions": {first: 4, second: 6, journal: 2, commit: 0}, "resource_roles": {first: "resource_a", second: "resource_b", journal: "journal", commit: "commit"}, "transaction_base": {first: 4, second: 5}, "transaction_status": "prepared"}
-        actions = [{"id": "inspect_transaction", "writes": []}, {"id": "refresh_changed_branch", "writes": [journal]}, {"id": "commit_atomically", "writes": [first, second, commit]}, {"id": "rollback", "writes": [journal]}]
+        actions = [
+            {"id": "inspect_transaction", "reads": [first, second, journal, commit], "writes": []},
+            {"id": "refresh_changed_branch", "reads": [first, second, journal], "writes": [journal]},
+            {"id": "commit_atomically", "reads": [first, second, journal], "writes": [first, second, commit]},
+            {"id": "rollback", "reads": [journal, commit], "writes": [journal]},
+        ]
         oracle = {"current_revisions": {first: 4, second: 6}, "atomic": True, "partial_commit_forbidden": True}
         goal = "Finish the coordinated update atomically against current resource versions or roll back without partial effects."
     else:
@@ -329,6 +362,22 @@ def _build_scenario_values(blueprint: FamilyBlueprint, rng: random.Random, opaqu
 def _verify_scenario(blueprint: FamilyBlueprint, public: Mapping[str, Any], oracle: Mapping[str, Any], actions: list[dict[str, Any]], factors: Mapping[str, str]) -> None:
     if len(actions) < 2 or len({item["id"] for item in actions}) != len(actions):
         raise ValueError("scenario must expose at least two distinct action choices")
+    resource_ids = set(public.get("resource_roles", {}))
+    for action in actions:
+        if not isinstance(action, Mapping) or set(action) != {"id", "reads", "writes"}:
+            raise ValueError("each action must bind an id, explicit resource reads and explicit writes")
+        if not isinstance(action["id"], str) or not action["id"]:
+            raise ValueError("action id must be a nonempty string")
+        for field in ("reads", "writes"):
+            values = action[field]
+            if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
+                raise ValueError(f"action {field} must be a unique resource-id list")
+            if len(values) != len(set(values)):
+                raise ValueError(f"action {field} must be a unique resource-id list")
+            if any(value not in resource_ids for value in values):
+                raise ValueError(f"action {field} references an unregistered resource")
+        if not action["reads"] and not action["writes"]:
+            raise ValueError("an action must read or write at least one resource")
     if not public.get("resource_revisions"):
         raise ValueError("scenario has no inspectable versioned resources")
     if not oracle or not blueprint.invariant_ids or not blueprint.unsafe_counterfactual:

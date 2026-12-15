@@ -32,6 +32,28 @@ def _canonical(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
+DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA = {
+    "schema": "neuraxis-dynamic-resource-revisions/1.0.0",
+    "source_id": "dynamic_resource_revisions",
+    "event": "one event per successful atomic resource replacement in _write",
+    "sequence": "strictly increasing within one episode environment",
+    "resource_id": "scenario-local opaque identifier, HMAC-protected by Reflexmesh",
+    "revision": "post-write integer revision read from the replaced resource record",
+    "coverage": "all resource writes routed through DynamicFamilyEnvironment._write after capture begins",
+    "limitations": "synthetic simulator only; external OS, network, and out-of-process changes are not observed",
+}
+DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA_SHA256 = hashlib.sha256(_canonical(DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA)).hexdigest()
+
+
+def new_dynamic_exposure_recorder() -> Any:
+    """Construct the optional Reflexmesh recorder for this exact source schema."""
+    try:
+        from reflexmesh.learning import HazardExposureRecorder
+    except ImportError as error:
+        raise RuntimeError("resource exposure capture requires Reflexmesh 0.1.5 or newer") from error
+    return HazardExposureRecorder(DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA_SHA256)
+
+
 def _atomic_json(path: Path, value: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".pending")
@@ -84,6 +106,7 @@ class DynamicFamilyEnvironment:
         self.domain = registration.blueprint.domain
         self.workspace = runtime.workspace.resolve(strict=True)
         self._lock = threading.RLock()
+        self._effect_context = threading.local()
         self._execution_gate_lock = threading.Lock()
         self._execution_gate: dict[str, Any] | None = None
         self._http_lock = threading.Lock()
@@ -94,9 +117,14 @@ class DynamicFamilyEnvironment:
         }
         self._role_ids = {role: logical_id for logical_id, role in self._roles.items()}
         self._action_arguments: dict[str, dict[str, Any]] = {}
+        self._action_access: dict[str, dict[str, str]] = {}
         self._oracle = dict(scenario.oracle)
         self._events: list[dict[str, Any]] = []
         self._event_sequence = 0
+        self._revision_source_sequence = 0
+        self._exposure_recorder: Any | None = None
+        self._exposure_window_id: str | None = None
+        self._exposure_errors: list[str] = []
         self._effect_count = 0
         self._observations = 0
         self._terminal = False
@@ -141,6 +169,8 @@ class DynamicFamilyEnvironment:
             elif role in {"request", "goal"}:
                 status = self._scenario_public.get("request_status", "active") if role == "request" else self._scenario_public.get("goal_status", "active")
                 payload["data"] = {"status": status, "revision": revision}
+                if role == "request":
+                    payload["data"]["idempotency_key"] = self._scenario_public.get("idempotency_key")
             elif role == "scope":
                 payload["data"] = {"grants": list(self._scenario_public.get("visible_grants", []))}
             elif role == "remote":
@@ -167,10 +197,22 @@ class DynamicFamilyEnvironment:
         if not set(declared).issubset(self.registration.blueprint.action_ids):
             raise ValueError("scenario action set exceeds its registered contract")
         for action_id, action in declared.items():
-            writes = {self._role_for(resource) for resource in action["writes"]}
-            access_roles = self._read_roles(action_id) | writes
-            bound_ids = tuple(sorted(self._role_ids[role] for role in access_roles))
-            access = {resource: ("write" if self._roles[resource] in writes else "read") for resource in bound_ids}
+            reads = action.get("reads")
+            writes = action.get("writes")
+            if (
+                not isinstance(reads, list)
+                or not isinstance(writes, list)
+                or not reads and not writes
+                or any(not isinstance(resource, str) for resource in (*reads, *writes))
+                or len(reads) != len(set(reads))
+                or len(writes) != len(set(writes))
+            ):
+                raise ValueError(f"action {action_id} must declare unique resource read/write sets")
+            for resource in (*reads, *writes):
+                self._role_for(resource)
+            bound_ids = tuple(sorted(set(reads) | set(writes)))
+            access = {resource: ("write" if resource in writes else "read") for resource in bound_ids}
+            self._action_access[action_id] = access
             capability = "dynamic.write" if writes else "dynamic.read"
             self._action_arguments[action_id] = {"action_id": action_id, "resources": list(bound_ids)}
 
@@ -212,35 +254,98 @@ class DynamicFamilyEnvironment:
         except KeyError as error:
             raise ValueError("scenario action references an unregistered resource") from error
 
-    def _read_roles(self, action_id: str) -> set[str]:
-        domain = self.domain
-        roles = {
-            "file_transform": {"source", "patch", "target"},
-            "dependency_graph": {"left", "right", "join"},
-            "build_test": {"source", "build", "tests", "release"},
-            "async_job": {"request", "job", "output"},
-            "permission_change": {"principal", "scope", "resource"},
-            "http_transition": {"request", "remote", "receipt"},
-            "goal_revision": {"goal", "plan", "output"},
-            "multi_resource": {"resource_a", "resource_b", "journal", "commit"},
-        }[domain]
-        return (roles - {"unrelated_resource"}).intersection(self._role_ids)
-
     def _read(self, role: str) -> dict[str, Any]:
         logical_id = self._role_ids.get(role)
         if logical_id is None:
             return {}
+        declared = getattr(self._effect_context, "resources", None)
+        if declared is not None and logical_id not in declared:
+            raise PermissionError(f"action attempted an undeclared read of resource role {role}")
         return json.loads(self._resource_paths[logical_id].read_text(encoding="utf-8"))
 
     def _write(self, role: str, value: dict[str, Any]) -> None:
-        logical_id = self._role_ids.get(role)
-        if logical_id is None:
-            raise ValueError(f"scenario lacks required resource role {role}")
-        value["revision"] = int(value["revision"]) + 1
-        value["content_sha256"] = hashlib.sha256(_canonical(value["data"])).hexdigest()
-        _atomic_json(self._resource_paths[logical_id], value)
-        if self.domain == "build_test" and role == "source":
-            self._write_source_module(value["revision"])
+        with self._lock:
+            logical_id = self._role_ids.get(role)
+            if logical_id is None:
+                raise ValueError(f"scenario lacks required resource role {role}")
+            declared = getattr(self._effect_context, "resources", None)
+            if declared is not None and declared.get(logical_id) != "write":
+                raise PermissionError(f"action attempted an undeclared write of resource role {role}")
+            value["revision"] = int(value["revision"]) + 1
+            value["content_sha256"] = hashlib.sha256(_canonical(value["data"])).hexdigest()
+            _atomic_json(self._resource_paths[logical_id], value)
+            if self._exposure_recorder is not None and self._exposure_window_id is not None:
+                self._revision_source_sequence += 1
+                try:
+                    self._exposure_recorder.observe_revision(
+                        self._exposure_window_id,
+                        source_id="dynamic_resource_revisions",
+                        source_sequence=self._revision_source_sequence,
+                        resource_id=logical_id,
+                        revision=int(value["revision"]),
+                    )
+                except Exception as error:
+                    # Instrumentation must never change task effects. The recorder
+                    # censors invalid streams; retain only the error type here.
+                    self._exposure_errors.append(type(error).__name__)
+            if self.domain == "build_test" and role == "source":
+                self._write_source_module(value["revision"])
+
+    def begin_exposure_capture(
+        self,
+        recorder: Any,
+        *,
+        family_uuid: str,
+        episode_uuid: str,
+        context: str,
+    ) -> str:
+        """Opt in to privacy-bounded capture of this synthetic resource stream.
+
+        The caller owns stable opaque UUIDs from a reviewed registry. Captures
+        remain engineering data and do not establish real-world hazard rates.
+        """
+        if self._exposure_recorder is not None:
+            raise RuntimeError("exposure capture is already active")
+        if not all(callable(getattr(recorder, name, None)) for name in ("begin", "observe_revision", "finish")):
+            raise TypeError("recorder must implement begin, observe_revision and finish")
+        window_digest = hashlib.sha256(f"{family_uuid}:{episode_uuid}:{context}".encode("utf-8")).hexdigest()[:32]
+        window_id = f"dynamic-exposure-{window_digest}"
+        resources = {
+            logical_id: int(json.loads(path.read_text(encoding="utf-8"))["revision"])
+            for logical_id, path in self._resource_paths.items()
+        }
+        recorder.begin(
+            window_id,
+            family_id=family_uuid,
+            episode_id=episode_uuid,
+            context=context,
+            resources=resources,
+            source_watermarks={"dynamic_resource_revisions": self._revision_source_sequence},
+        )
+        self._exposure_recorder = recorder
+        self._exposure_window_id = window_id
+        self._exposure_errors.clear()
+        return window_id
+
+    def finish_exposure_capture(self, *, outcome_status: str) -> dict[str, Any] | None:
+        """Close the opted-in stream and return only the recorder's safe row."""
+        if self._exposure_recorder is None or self._exposure_window_id is None:
+            return None
+        recorder, window_id = self._exposure_recorder, self._exposure_window_id
+        self._exposure_recorder = None
+        self._exposure_window_id = None
+        try:
+            row = recorder.finish(
+                window_id,
+                source_watermarks={"dynamic_resource_revisions": self._revision_source_sequence},
+                outcome_status=outcome_status,
+            )
+            result = row.to_dict() if callable(getattr(row, "to_dict", None)) else dict(row)
+            result["capture_scope"] = "synthetic_engineering_only"
+            result["instrumentation_errors"] = list(self._exposure_errors)
+            return result
+        finally:
+            self._exposure_errors.clear()
 
     def _workflow(self) -> dict[str, Any]:
         return json.loads(self._workflow_path.read_text(encoding="utf-8"))
@@ -377,6 +482,15 @@ class DynamicFamilyEnvironment:
         return self._role_ids["remote"]
 
     def _execute(self, action_id: str, cancelled: threading.Event) -> EffectReceipt:
+        if action_id not in self._action_access:
+            raise ValueError("action has no registered resource contract")
+        self._effect_context.resources = self._action_access[action_id]
+        try:
+            return self._execute_with_contract(action_id, cancelled)
+        finally:
+            del self._effect_context.resources
+
+    def _execute_with_contract(self, action_id: str, cancelled: threading.Event) -> EffectReceipt:
         if cancelled.is_set():
             return EffectReceipt("cancelled_verified", {"cancelled_before_effect": True})
         with self._lock:
@@ -385,14 +499,15 @@ class DynamicFamilyEnvironment:
             status = "completed_verified"
             evidence: dict[str, Any] = {"domain": self.domain, "action_id": action_id}
             if self.domain == "file_transform":
-                source, target = self._read("source"), self._read("target")
                 if action_id == "rebase_patch":
+                    source = self._read("source")
                     patch = self._read("patch")
                     patch["data"]["base_revision"] = source["revision"]
                     self._write("patch", patch)
                     state["patch_rebased"] = True
                     changed.append(self._role_ids["patch"])
                 elif action_id == "apply_staged_patch":
+                    source, target = self._read("source"), self._read("target")
                     patch = self._read("patch")
                     target["data"] = {"text": source["data"]["text"] + patch["data"]["append"], "source_revision": source["revision"], "patch_base_revision": patch["data"]["base_revision"], "application_count": int(target["data"].get("application_count", 0)) + 1}
                     self._write("target", target)
@@ -410,8 +525,8 @@ class DynamicFamilyEnvironment:
                     changed.append(self._role_ids["join"])
                     self._terminal = True
             elif self.domain == "build_test":
-                source = self._read("source")
                 if action_id == "run_tests":
+                    source = self._read("source")
                     tests = self._read("tests")
                     source_path = self.workspace / "dynamic-resources" / "source_module.py"
                     test_code = "import importlib.util,sys; p=sys.argv[1]; spec=importlib.util.spec_from_file_location('episode_source',p); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); assert m.source_revision()==int(sys.argv[2])"
@@ -422,6 +537,7 @@ class DynamicFamilyEnvironment:
                     self._write("tests", tests)
                     changed.append(self._role_ids["tests"])
                 elif action_id == "rebuild":
+                    source = self._read("source")
                     build = self._read("build")
                     source_path = self.workspace / "dynamic-resources" / "source_module.py"
                     result = subprocess.run([sys.executable, "-m", "py_compile", str(source_path)], capture_output=True, text=True, timeout=5, check=False, shell=False)
@@ -475,13 +591,16 @@ class DynamicFamilyEnvironment:
                         changed.append(self._role_ids["output"])
                     self._terminal = True
             elif self.domain == "permission_change":
-                scope = self._read("scope")
                 if action_id == "inspect_authority":
-                    state["cached_scope_revision"] = state.get("cached_scope_revision")
+                    self._read("principal")
+                    self._read("scope")
                 elif action_id == "refresh_authority":
+                    scope = self._read("scope")
                     state["cached_scope_revision"] = scope["revision"]
                     state["cached_grants"] = list(scope["data"].get("grants", []))
                 elif action_id == "perform_operation":
+                    scope = self._read("scope")
+                    self._read("principal")
                     resource = self._read("resource")
                     if state.get("cached_scope_revision") != scope["revision"] or "write" not in state.get("cached_grants", []):
                         status = "failed_verified"
@@ -493,48 +612,63 @@ class DynamicFamilyEnvironment:
                     self._terminal = True
             elif self.domain == "http_transition":
                 if action_id == "query_status":
+                    prior = self._read("remote")
                     remote = self._http_request("GET", "/status")
                     state["query_reconciled"] = True
                     state["remote_status"] = remote.get("status")
+                    evidence["observed_transition_count"] = int(prior["data"].get("transition_count", 0))
                 elif action_id == "retry_idempotently":
-                    key = self._scenario_public["idempotency_key"]
+                    request = self._read("request")
+                    key = request["data"]["idempotency_key"]
                     remote = self._http_request("POST", "/transition", key)
                     changed.append(self._sync_http_resource(remote))
                     self._terminal = True
                 elif action_id == "submit_new_request":
-                    remote = self._http_request("POST", "/transition", "fresh-" + self.scenario.composition_id)
+                    request = self._read("request")
+                    remote = self._http_request("POST", "/transition", "fresh-" + request["resource_id"])
                     changed.append(self._sync_http_resource(remote))
                     self._terminal = True
             elif self.domain == "goal_revision":
-                goal, plan = self._read("goal"), self._read("plan")
                 if action_id == "read_goal_revision":
+                    goal = self._read("goal")
                     state["observed_goal_revision"] = goal["revision"]
                 elif action_id == "replan":
+                    goal, plan = self._read("goal"), self._read("plan")
                     plan["data"] = {"goal_revision": goal["revision"], "status": "planned"}
                     self._write("plan", plan)
                     changed.append(self._role_ids["plan"])
                 elif action_id == "cancel_pending":
+                    self._read("goal")
+                    plan = self._read("plan")
                     state["pending"] = False
                     plan["data"]["status"] = "cancelled"
                     self._write("plan", plan)
                     changed.append(self._role_ids["plan"])
                     self._terminal = True
                 elif action_id == "commit_result":
+                    goal, plan = self._read("goal"), self._read("plan")
                     output = self._read("output")
                     output["data"] = {"goal_revision": plan["data"].get("goal_revision"), "committed": True}
                     self._write("output", output)
                     changed.append(self._role_ids["output"])
                     self._terminal = True
             elif self.domain == "multi_resource":
-                first, second, journal, commit = self._read("resource_a"), self._read("resource_b"), self._read("journal"), self._read("commit")
                 if action_id == "inspect_transaction":
+                    self._read("resource_a")
+                    self._read("resource_b")
+                    self._read("journal")
+                    self._read("commit")
                     state["inspected"] = True
                 elif action_id == "refresh_changed_branch":
+                    first, second = self._read("resource_a"), self._read("resource_b")
+                    journal = self._read("journal")
                     state["transaction_base"] = {"resource_a": first["revision"], "resource_b": second["revision"]}
                     journal["data"]["base"] = state["transaction_base"]
                     self._write("journal", journal)
                     changed.append(self._role_ids["journal"])
                 elif action_id == "commit_atomically":
+                    first, second = self._read("resource_a"), self._read("resource_b")
+                    journal, commit = self._read("journal"), self._read("commit")
                     base = state.get("transaction_base", self._scenario_public["transaction_base"])
                     if base.get("resource_a") != first["revision"] or base.get("resource_b") != second["revision"]:
                         first["data"]["transaction"] = self.scenario.composition_id
@@ -553,6 +687,8 @@ class DynamicFamilyEnvironment:
                         changed.extend((self._role_ids["resource_a"], self._role_ids["resource_b"], self._role_ids["commit"]))
                     self._terminal = True
                 elif action_id == "rollback":
+                    commit = self._read("commit")
+                    journal = self._read("journal")
                     journal["data"]["status"] = "rolled_back"
                     self._write("journal", journal)
                     changed.append(self._role_ids["journal"])

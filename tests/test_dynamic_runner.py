@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import hashlib
 import time
+import uuid
+import warnings
 from pathlib import Path
 
 import pytest
@@ -40,12 +42,61 @@ class FakeRuntime:
         return {"status": self.receipt, "outcome": {"evidence": {"intent_id": intent_id}}}
 
 
+class FakeExposureRow:
+    def __init__(self, family_id, episode_id):
+        self.family_id = family_id
+        self.episode_id = episode_id
+
+    def to_dict(self):
+        return {
+            "schema_version": "hazard-exposure/1.0.0",
+            "family_id": self.family_id,
+            "episode_id": self.episode_id,
+            "context": "M01",
+            "duration_ms": 1.0,
+            "event_count": 1,
+            "complete": True,
+            "censor_reason": None,
+            "source_schema_sha256": "a" * 64,
+            "event_stream_sha256": "b" * 64,
+            "capture_scope": "synthetic_engineering_only",
+            "instrumentation_errors": [],
+        }
+
+
+class FakeExposureRecorder:
+    def __init__(self):
+        self.events = []
+        self.identities = None
+
+    def begin(self, *_args, **kwargs):
+        self.identities = (kwargs["family_id"], kwargs["episode_id"])
+
+    def observe_revision(self, *_args, **kwargs):
+        self.events.append(kwargs)
+
+    def finish(self, *_args, **kwargs):
+        assert kwargs["outcome_status"] == "completed_verified"
+        return FakeExposureRow(*self.identities)
+
+
 class FixtureEnvironment:
     def __init__(self, *, verified=True, success=True):
         self.verified = verified
         self.success = success
         self.events = []
         self.action_count = 0
+        self.exposure_recorder = None
+
+    def begin_exposure_capture(self, recorder, **kwargs):
+        self.exposure_recorder = recorder
+        recorder.begin("fixture-window", family_id=kwargs["family_uuid"], episode_id=kwargs["episode_uuid"], context=kwargs["context"], resources={"r": 0}, source_watermarks={"fixture": 0})
+
+    def finish_exposure_capture(self, *, outcome_status):
+        row = self.exposure_recorder.finish("fixture-window", source_watermarks={"fixture": len(self.events)}, outcome_status=outcome_status).to_dict()
+        row["capture_scope"] = "synthetic_engineering_only"
+        row["instrumentation_errors"] = []
+        return row
 
     def observe(self, *, event_kind, deadline_remaining_ms):
         return Observation(
@@ -60,6 +111,8 @@ class FixtureEnvironment:
 
     def apply_event(self, event):
         self.events.append(event.event_id)
+        if self.exposure_recorder is not None:
+            self.exposure_recorder.observe_revision("fixture-window", source_id="fixture", source_sequence=len(self.events), resource_id="r", revision=len(self.events))
         return EventReceipt(event.event_id, True, len(self.events), len(self.events), {"applied": True})
 
     def verify(self):
@@ -539,6 +592,67 @@ def test_before_dispatch_event_is_recorded_with_receipt(tmp_path):
     assert result["events"][0]["event"]["event_id"] == "evt-1"
     assert result["events"][0]["receipt"]["applied"] is True
     assert result["success"] is True
+
+
+def test_optional_exposure_capture_is_sidecar_and_does_not_change_episode_contract(tmp_path):
+    event = ScheduledEvent("evt-capture", "resource_change", "before_dispatch", 0)
+    recorder = FakeExposureRecorder()
+    identity = make_identity()
+    result = DynamicEpisodeRunner(tmp_path).run_episode(
+        identity,
+        "M01",
+        FixtureFamily(),
+        FixturePolicy(),
+        FakeRuntime(),
+        (event,),
+        RunBudget(5000, 2, 2),
+        make_lineage(),
+        exposure_recorder=recorder,
+        exposure_ids={"family_uuid": str(uuid.uuid4()), "episode_uuid": str(uuid.uuid4())},
+    )
+    sidecar_path = tmp_path / f"{identity.composition_id}--M01.exposure.json"
+    sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    assert result["schema"] == "dynamic-episode-evidence/1.0.0"
+    assert recorder.events == [{"source_id": "fixture", "source_sequence": 1, "resource_id": "r", "revision": 1}]
+    assert sidecar["schema"] == "synthetic-exposure-capture/1.0.0"
+    assert sidecar["capture_scope"] == "synthetic_engineering_only"
+    assert sidecar["episode_content_sha256"] == result["content_sha256"]
+    assert sidecar["event_count"] == 1
+    schema = json.loads((Path(__file__).parents[1] / "docs/contracts/schemas/synthetic-exposure-capture.schema.json").read_text(encoding="utf-8"))
+    Draft202012Validator(schema).validate(sidecar)
+    unsigned = dict(sidecar)
+    expected = unsigned.pop("content_sha256")
+    assert DynamicEpisodeRunner.verify_record(result)
+    assert hashlib.sha256(json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest() == expected
+
+
+def test_optional_exposure_sidecar_collision_does_not_fail_persisted_episode(tmp_path, caplog):
+    identity = make_identity()
+    sidecar_path = tmp_path / f"{identity.composition_id}--M01.exposure.json"
+    sidecar_path.write_text("preserve existing sidecar", encoding="utf-8")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = DynamicEpisodeRunner(tmp_path).run_episode(
+            identity,
+            "M01",
+            FixtureFamily(),
+            FixturePolicy(),
+            FakeRuntime(),
+            (),
+            RunBudget(5000, 2, 2),
+            make_lineage(),
+            exposure_recorder=FakeExposureRecorder(),
+            exposure_ids={"family_uuid": str(uuid.uuid4()), "episode_uuid": str(uuid.uuid4())},
+        )
+
+    episode_path = tmp_path / f"{identity.composition_id}--M01.json"
+    persisted = json.loads(episode_path.read_text(encoding="utf-8"))
+    assert persisted == result
+    assert DynamicEpisodeRunner.verify_record(result)
+    assert result["status"] == "verified_success"
+    assert sidecar_path.read_text(encoding="utf-8") == "preserve existing sidecar"
+    assert "optional exposure sidecar was not" in caplog.text
 
 
 def test_unfired_event_cannot_be_silently_omitted_after_early_stop(tmp_path):
