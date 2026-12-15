@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from dataclasses import replace
 
 import pytest
@@ -9,7 +10,7 @@ from reflexmesh._native import BrokerError
 from reflexmesh.runtime import Runtime
 
 from pipeline.dynamic_environments import DynamicFamilyAdapter
-from pipeline.dynamic_families import family_registry, generate_scenario
+from pipeline.dynamic_families import family_registry, generate_scenario, validate_scenario
 from pipeline.dynamic_runner import DynamicEpisodeRunner, EpisodeIdentity, ExecutionLineage, RunBudget, ScheduledEvent
 
 TEST_ONLY_KEY = b"dynamic-environment-fixture-key-32-bytes-minimum"
@@ -101,6 +102,54 @@ def test_each_domain_runs_real_effects_through_reflexmesh(registration, tmp_path
             remote = environment._http_request("GET", "/status")
             assert remote["status"] == "completed"
             assert remote["transition_count"] == 1
+    finally:
+        environment.close()
+        runtime.close()
+
+
+@pytest.mark.parametrize("registration", [row for row in family_registry() if row.split == "pilot"], ids=lambda row: row.blueprint.domain)
+def test_family_actions_bind_only_declared_resource_reads_and_writes(registration, tmp_path):
+    scenario = _scenario(registration)
+    runtime, environment = _open(registration, scenario, tmp_path / registration.blueprint.domain)
+    try:
+        for action in scenario.public_actions:
+            expected = {resource: "read" for resource in action["reads"]}
+            expected.update({resource: "write" for resource in action["writes"]})
+            assert environment._action_access[action["id"]] == expected
+            assert environment._action_arguments[action["id"]]["resources"] == sorted(expected)
+            assert scenario.public_state["resource_roles"].keys() >= expected.keys()
+            unrelated = next(
+                resource_id for resource_id, role in scenario.public_state["resource_roles"].items()
+                if role == "unrelated_resource"
+            )
+            assert unrelated not in expected
+    finally:
+        environment.close()
+        runtime.close()
+
+
+def test_family_contract_rejects_missing_or_unregistered_read_sets():
+    registration = _registration("file_transform")
+    scenario = _scenario(registration)
+    action = dict(scenario.public_actions[0])
+    del action["reads"]
+    with pytest.raises(ValueError, match="explicit resource reads"):
+        validate_scenario(registration, replace(scenario, public_actions=(action, *scenario.public_actions[1:])))
+    action = dict(scenario.public_actions[0])
+    action["reads"] = ["not-a-registered-resource"]
+    with pytest.raises(ValueError, match="unregistered resource"):
+        validate_scenario(registration, replace(scenario, public_actions=(action, *scenario.public_actions[1:])))
+
+
+def test_effect_handler_fails_closed_on_undeclared_resource_access(tmp_path):
+    registration = _registration("file_transform")
+    scenario = _scenario(registration)
+    runtime, environment = _open(registration, scenario, tmp_path / "undeclared-read")
+    try:
+        patch_id = next(resource for resource, role in scenario.public_state["resource_roles"].items() if role == "patch")
+        environment._action_access["rebase_patch"].pop(patch_id)
+        with pytest.raises(PermissionError, match="undeclared read"):
+            environment._execute("rebase_patch", threading.Event())
     finally:
         environment.close()
         runtime.close()
