@@ -38,3 +38,5 @@ The develop workflow does not run the product test suite, model fitting, dataset
 ## Reading a CI result
 
 Check the `Select change-relevant gates` step first. It prints the selected lane and the number of paths classified. The job steps then show which dependencies and gates ran. A full lane on a content-only change usually means the push also changed a workflow, script, dependency, design/SDD file, or an unclassified path. Do not change the map just to make the run smaller; first identify and add an accurate input-to-gate mapping, a fail-closed classifier test, and a local validation for the narrower lane.
+
+To inspect a known local commit range before pushing, run `python scripts/ci_scope.py --base <previous-develop-sha> --head HEAD`. This reports the selected gates and scan scope without running them. If the base commit is missing or the range is empty, the classifier reports full validation.
