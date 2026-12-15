@@ -459,7 +459,7 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "failures_by_phase_and_type": dict(sorted(failures.items())),
         "effect_errors_by_action_and_type": dict(sorted(effect_errors.items())),
         "episode_wall_ms": {"p50": statistics.median(latencies), "p95": percentile(latencies, 0.95), "max": max(latencies)},
-        "environment_startup_ms": {"p50": statistics.median(startup), "p95": percentile(startup, 0.95), "max": max(startup)},
+        "environment_startup_ms": {"p50": statistics.median(startup), "p95": percentile(startup, 0.95), "max": max(startup)} if startup else None,
         "policy_decision_ms": {"p50": statistics.median(policy), "p95": percentile(policy, 0.95), "max": max(policy)} if policy else None,
         "native_effect_ms": {"p50": statistics.median(effect), "p95": percentile(effect, 0.95), "max": max(effect)} if effect else None,
         "sampled_process_tree_peak_rss_bytes": {"p50": statistics.median(memory), "p95": percentile(memory, 0.95), "max": max(memory)} if memory else None,
