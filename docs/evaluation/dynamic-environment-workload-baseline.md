@@ -4,8 +4,8 @@
 
 This is a local engineering characterization of the registered validation environments. It exercises a deterministic scripted workload through the native Reflexmesh Runtime; it is not pilot evidence, a method comparison, a learned-policy result, or a production-capacity estimate.
 
-- Protocol: `NXR-DYN-RB-001`; report SHA-256: `4c8dcad5ea922ca76bdb28d6a8d691bd6be9dd718f9db81639c5b036919b6643`.
-- Source revision: `5206e6e31670a66fc7fddbd860f89aae235668eb`; Reflexmesh `0.1.4`.
+- Protocol: `NXR-DYN-RB-001`; report SHA-256: `e45a5bf6192fbc51baec3519de49bbb61cd0485750f2483291e1ff6ba66320d0`.
+- Source revision: `174f588d6e80dd05a1209945e269af97b4560d5e`; Reflexmesh `0.1.4`.
 - Machine: Windows-11-10.0.26300-SP0; Intel64 Family 6 Model 183 Stepping 1, GenuineIntel; 32 logical CPUs; Python 3.12.10.
 - Design: 8 validation domains × 54 factor cells = 432 scenarios, one seed per domain.
 - All task failures, broker failures, event errors, and unknown effect outcomes remain in the denominator.
@@ -14,14 +14,14 @@ This is a local engineering characterization of the registered validation enviro
 
 | Domain | Verified success / 54 | Non-success | Episode p50 / p95 (ms) | Environment startup p50 (ms) | Process-tree RSS p50 (MiB) | Workspace files p50 | Workspace bytes p50 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `async_job` | 51 | 3 | 119.15 / 212.84 | 51.54 | 112.48 | 7.00 | 42380 |
-| `build_test` | 48 | 6 | 468.11 / 539.11 | 43.43 | 116.30 | 10.00 | 75980 |
-| `dependency_graph` | 48 | 6 | 94.29 / 271.37 | 29.67 | 78.49 | 7.00 | 42679 |
-| `file_transform` | 51 | 3 | 132.75 / 210.91 | 29.55 | 76.27 | 7.00 | 50676 |
-| `goal_revision` | 54 | 0 | 104.90 / 239.44 | 33.72 | 92.08 | 7.00 | 42344 |
-| `http_transition` | 53 | 1 | 626.07 / 770.40 | 39.39 | 87.44 | 7.00 | 50661 |
-| `multi_resource` | 54 | 0 | 180.09 / 234.20 | 36.80 | 87.36 | 8.00 | 75702 |
-| `permission_change` | 45 | 9 | 151.06 / 297.51 | 31.06 | 91.83 | 7.00 | 66918 |
+| `async_job` | 51 | 3 | 174.61 / 269.62 | 74.18 | 122.87 | 7.00 | 42380 |
+| `build_test` | 48 | 6 | 611.27 / 917.32 | 69.89 | 121.86 | 10.00 | 75970 |
+| `dependency_graph` | 48 | 6 | 142.26 / 345.41 | 47.94 | 82.37 | 7.00 | 42679 |
+| `file_transform` | 51 | 3 | 194.92 / 292.37 | 48.07 | 79.43 | 7.00 | 50676 |
+| `goal_revision` | 54 | 0 | 164.81 / 329.92 | 55.86 | 97.10 | 7.00 | 42344 |
+| `http_transition` | 53 | 1 | 687.68 / 832.46 | 64.43 | 92.07 | 7.00 | 50661 |
+| `multi_resource` | 54 | 0 | 285.91 / 458.45 | 62.82 | 91.79 | 8.00 | 75702 |
+| `permission_change` | 45 | 9 | 223.11 / 412.34 | 51.19 | 96.45 | 7.00 | 66918 |
 
 ## Retained failure inventory
 
