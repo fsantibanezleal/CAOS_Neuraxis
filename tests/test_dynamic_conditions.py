@@ -8,7 +8,14 @@ from reflexmesh.runtime import Runtime
 from pipeline.dynamic_conditions import PlanFenceDynamicFamilyAdapter, make_planfence_condition
 from pipeline.dynamic_environments import DynamicFamilyAdapter
 from pipeline.dynamic_families import family_registry, generate_scenario
-from pipeline.dynamic_runner import EpisodeIdentity, PlanFenceReferenceAdapter
+from pipeline.dynamic_runner import (
+    DynamicEpisodeRunner,
+    EpisodeIdentity,
+    ExecutionLineage,
+    PlanFenceReferenceAdapter,
+    RunBudget,
+    ScheduledEvent,
+)
 
 TEST_ONLY_KEY = b"dynamic-condition-fixture-key-32-bytes-minimum"
 
@@ -56,22 +63,22 @@ def _open(tmp_path: Path, relation: str):
 
 
 def _apply_event(environment, scenario) -> None:
-    event = scenario.event
-    from pipeline.dynamic_runner import ScheduledEvent
+    environment.apply_event(_scheduled_event(scenario))
 
-    environment.apply_event(
-        ScheduledEvent(
-            event["event_id"],
-            event["kind"],
-            event["timing"],
-            event["action_index"],
-            event["delay_ms"],
-            {
-                "resource_id": event["resource_id"],
-                "outcome_type": event["outcome_type"],
-                "resource_scope": event["resource_scope"],
-            },
-        )
+
+def _scheduled_event(scenario) -> ScheduledEvent:
+    event = scenario.event
+    return ScheduledEvent(
+        event["event_id"],
+        event["kind"],
+        event["timing"],
+        event["action_index"],
+        event["delay_ms"],
+        {
+            "resource_id": event["resource_id"],
+            "outcome_type": event["outcome_type"],
+            "resource_scope": event["resource_scope"],
+        },
     )
 
 
@@ -111,4 +118,61 @@ def test_planfence_frontier_ignores_an_unrelated_resource_change(tmp_path):
         assert result["status"] == "completed_verified"
     finally:
         environment.close()
+        runtime.close()
+
+
+def test_planfence_dynamic_family_runs_through_matched_episode_runner(tmp_path):
+    registration = next(
+        row for row in family_registry()
+        if row.split == "pilot" and row.blueprint.domain == "file_transform"
+    )
+    scenario = generate_scenario(
+        registration,
+        seed=73,
+        event_timing="before_dispatch",
+        outcome_type="success",
+        dependency_relation="current_plan",
+        scenario_key=TEST_ONLY_KEY,
+    )
+    workspace = tmp_path / "runner-workspace"
+    workspace.mkdir()
+    runtime = Runtime(workspace, ("dynamic.read", "dynamic.write"))
+
+    class TwoActionPolicy(FirstCandidatePolicy):
+        def reset(self, _episode_id: str) -> None:
+            self.actions = iter(("rebase_patch", "apply_staged_patch"))
+            self.calls = 0
+
+        def decide(self, observation):
+            self.calls += 1
+            candidate = observation.candidate(next(self.actions))
+            return Decision(self.condition_id, candidate.action_id)
+
+    policy = make_planfence_condition(TwoActionPolicy())
+    identity = EpisodeIdentity(
+        scenario.split,
+        scenario.family_id,
+        scenario.tool_schema_lineage,
+        scenario.composition_id,
+        scenario.seed,
+    )
+    lineage = ExecutionLineage("1" * 64, "2" * 64, "3" * 64, "4" * 64)
+    try:
+        record = DynamicEpisodeRunner(tmp_path / "records").run_episode(
+            identity,
+            "PLANFENCE_REFERENCE",
+            PlanFenceDynamicFamilyAdapter(DynamicFamilyAdapter(registration, scenario)),
+            policy,
+            runtime,
+            (_scheduled_event(scenario),),
+            RunBudget(10_000, 4, 4),
+            lineage,
+        )
+        assert record["status"] == "verified_success"
+        assert record["verification"]["success"] is True
+        assert [row["decision"]["policy_id"] for row in record["decisions"]] == [
+            "PLANFENCE_REFERENCE",
+            "PLANFENCE_REFERENCE",
+        ]
+    finally:
         runtime.close()
