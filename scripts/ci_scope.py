@@ -28,6 +28,8 @@ def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
             path = path[2:]
         if path.startswith("docs/design/"):
             return {"full": True, "content": False, "frontend": False, "scan_all": False}
+        if path.lower().endswith(".svg") and not path.startswith("frontend/"):
+            return {"full": True, "content": False, "frontend": False, "scan_all": False}
         if path in CONTENT_FILES or path.startswith(("docs/", "manuscripts/", "notebooks/")):
             content = True
         elif path.startswith("frontend/"):

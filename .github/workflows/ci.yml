@@ -116,7 +116,6 @@ jobs:
           python scripts/check_base_integrity.py
           python scripts/check_doc_paths.py
           python scripts/check_architecture.py
-          python scripts/check_svg_animation.py
           python scripts/check_skeleton.py docs/contracts/catalog.md
           python scripts/check_template_adoption.py
           python scripts/check_tech_matrix.py
@@ -137,6 +136,7 @@ jobs:
         run: |
           set -euo pipefail
           python scripts/check_web_baseline.py
+          python scripts/check_svg_animation.py
           python scripts/check_template_residue.py
           python scripts/check_content_standards.py
       - working-directory: frontend
