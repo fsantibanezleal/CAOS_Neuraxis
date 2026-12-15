@@ -38,6 +38,21 @@ def test_frontend_changes_select_frontend_gates_only():
     }
 
 
+def test_frontend_svg_uses_frontend_lane_but_other_svgs_use_full_lane():
+    assert ci_scope.classify(["frontend/public/diagram.svg"]) == {
+        "full": False,
+        "content": False,
+        "frontend": True,
+        "scan_all": False,
+    }
+    assert ci_scope.classify(["docs/architecture/system.svg"]) == {
+        "full": True,
+        "content": False,
+        "frontend": False,
+        "scan_all": False,
+    }
+
+
 def test_mixed_content_and_frontend_changes_select_both_lanes():
     assert ci_scope.classify(["docs/architecture.md", "frontend/src/app.tsx"]) == {
         "full": False,
