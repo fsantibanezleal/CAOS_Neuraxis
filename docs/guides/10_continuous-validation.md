@@ -13,7 +13,7 @@ The develop workflow classifies the files in the push against its previous commi
 | Application/data/source code, workflows, dependency files, design/SDD files, or any unclassified path | The complete develop set, including repository guards and the frontend build | Training, data bakes, and product test suites |
 | Manual run or a missing, empty, malformed, or unavailable base diff | The complete develop set | Training, data bakes, and product test suites |
 
-The path classifier is fail-closed. A new path is full-scope until it is explicitly mapped and covered. Design and SDD edits use the full lane because the SDD gate also validates the installed shared-shell schema. A content lane installs the pinned `jsonschema` validator; it does not install the application runtime or Node toolchain.
+The path classifier is fail-closed. A new path is full-scope until it is explicitly mapped and covered. Design and SDD edits use the full lane because the SDD gate also validates the installed shared-shell schema. The web baseline reads the installed shell files, so it runs in the full and frontend lanes. A content lane installs the pinned `jsonschema` validator; it does not install the application runtime or Node toolchain.
 
 Changed-file scans still check the repository-wide template sentinel, minimum tree size, and every content allow-list entry. They scan every changed current file for forbidden template material and characters. Full or manual runs with no trustworthy path list scan all tracked content.
 
