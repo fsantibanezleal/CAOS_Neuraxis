@@ -108,5 +108,10 @@
     "version": "1.0.0",
     "schema": "docs/contracts/schemas/event-response-index.schema.json",
     "sha256": "aba7254cba728353614145ab30fd7b1f33531fb08e3bd738f6462a805a2d7041"
+  },
+  "synthetic-exposure-capture": {
+    "version": "1.0.0",
+    "schema": "docs/contracts/schemas/synthetic-exposure-capture.schema.json",
+    "sha256": "a01f6fd9fa408df4067059aef9d21d36b814944d1584b0864bc71edcce65366c"
   }
 }

@@ -32,6 +32,28 @@ def _canonical(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
+DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA = {
+    "schema": "neuraxis-dynamic-resource-revisions/1.0.0",
+    "source_id": "dynamic_resource_revisions",
+    "event": "one event per successful atomic resource replacement in _write",
+    "sequence": "strictly increasing within one episode environment",
+    "resource_id": "scenario-local opaque identifier, HMAC-protected by Reflexmesh",
+    "revision": "post-write integer revision read from the replaced resource record",
+    "coverage": "all resource writes routed through DynamicFamilyEnvironment._write after capture begins",
+    "limitations": "synthetic simulator only; external OS, network, and out-of-process changes are not observed",
+}
+DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA_SHA256 = hashlib.sha256(_canonical(DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA)).hexdigest()
+
+
+def new_dynamic_exposure_recorder() -> Any:
+    """Construct the optional Reflexmesh recorder for this exact source schema."""
+    try:
+        from reflexmesh.learning import HazardExposureRecorder
+    except ImportError as error:
+        raise RuntimeError("resource exposure capture requires Reflexmesh 0.1.5 or newer") from error
+    return HazardExposureRecorder(DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA_SHA256)
+
+
 def _atomic_json(path: Path, value: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".pending")
@@ -99,6 +121,10 @@ class DynamicFamilyEnvironment:
         self._oracle = dict(scenario.oracle)
         self._events: list[dict[str, Any]] = []
         self._event_sequence = 0
+        self._revision_source_sequence = 0
+        self._exposure_recorder: Any | None = None
+        self._exposure_window_id: str | None = None
+        self._exposure_errors: list[str] = []
         self._effect_count = 0
         self._observations = 0
         self._terminal = False
@@ -238,17 +264,88 @@ class DynamicFamilyEnvironment:
         return json.loads(self._resource_paths[logical_id].read_text(encoding="utf-8"))
 
     def _write(self, role: str, value: dict[str, Any]) -> None:
-        logical_id = self._role_ids.get(role)
-        if logical_id is None:
-            raise ValueError(f"scenario lacks required resource role {role}")
-        declared = getattr(self._effect_context, "resources", None)
-        if declared is not None and declared.get(logical_id) != "write":
-            raise PermissionError(f"action attempted an undeclared write of resource role {role}")
-        value["revision"] = int(value["revision"]) + 1
-        value["content_sha256"] = hashlib.sha256(_canonical(value["data"])).hexdigest()
-        _atomic_json(self._resource_paths[logical_id], value)
-        if self.domain == "build_test" and role == "source":
-            self._write_source_module(value["revision"])
+        with self._lock:
+            logical_id = self._role_ids.get(role)
+            if logical_id is None:
+                raise ValueError(f"scenario lacks required resource role {role}")
+            declared = getattr(self._effect_context, "resources", None)
+            if declared is not None and declared.get(logical_id) != "write":
+                raise PermissionError(f"action attempted an undeclared write of resource role {role}")
+            value["revision"] = int(value["revision"]) + 1
+            value["content_sha256"] = hashlib.sha256(_canonical(value["data"])).hexdigest()
+            _atomic_json(self._resource_paths[logical_id], value)
+            if self._exposure_recorder is not None and self._exposure_window_id is not None:
+                self._revision_source_sequence += 1
+                try:
+                    self._exposure_recorder.observe_revision(
+                        self._exposure_window_id,
+                        source_id="dynamic_resource_revisions",
+                        source_sequence=self._revision_source_sequence,
+                        resource_id=logical_id,
+                        revision=int(value["revision"]),
+                    )
+                except Exception as error:
+                    # Instrumentation must never change task effects. The recorder
+                    # censors invalid streams; retain only the error type here.
+                    self._exposure_errors.append(type(error).__name__)
+            if self.domain == "build_test" and role == "source":
+                self._write_source_module(value["revision"])
+
+    def begin_exposure_capture(
+        self,
+        recorder: Any,
+        *,
+        family_uuid: str,
+        episode_uuid: str,
+        context: str,
+    ) -> str:
+        """Opt in to privacy-bounded capture of this synthetic resource stream.
+
+        The caller owns stable opaque UUIDs from a reviewed registry. Captures
+        remain engineering data and do not establish real-world hazard rates.
+        """
+        if self._exposure_recorder is not None:
+            raise RuntimeError("exposure capture is already active")
+        if not all(callable(getattr(recorder, name, None)) for name in ("begin", "observe_revision", "finish")):
+            raise TypeError("recorder must implement begin, observe_revision and finish")
+        window_digest = hashlib.sha256(f"{family_uuid}:{episode_uuid}:{context}".encode("utf-8")).hexdigest()[:32]
+        window_id = f"dynamic-exposure-{window_digest}"
+        resources = {
+            logical_id: int(json.loads(path.read_text(encoding="utf-8"))["revision"])
+            for logical_id, path in self._resource_paths.items()
+        }
+        recorder.begin(
+            window_id,
+            family_id=family_uuid,
+            episode_id=episode_uuid,
+            context=context,
+            resources=resources,
+            source_watermarks={"dynamic_resource_revisions": self._revision_source_sequence},
+        )
+        self._exposure_recorder = recorder
+        self._exposure_window_id = window_id
+        self._exposure_errors.clear()
+        return window_id
+
+    def finish_exposure_capture(self, *, outcome_status: str) -> dict[str, Any] | None:
+        """Close the opted-in stream and return only the recorder's safe row."""
+        if self._exposure_recorder is None or self._exposure_window_id is None:
+            return None
+        recorder, window_id = self._exposure_recorder, self._exposure_window_id
+        self._exposure_recorder = None
+        self._exposure_window_id = None
+        try:
+            row = recorder.finish(
+                window_id,
+                source_watermarks={"dynamic_resource_revisions": self._revision_source_sequence},
+                outcome_status=outcome_status,
+            )
+            result = row.to_dict() if callable(getattr(row, "to_dict", None)) else dict(row)
+            result["capture_scope"] = "synthetic_engineering_only"
+            result["instrumentation_errors"] = list(self._exposure_errors)
+            return result
+        finally:
+            self._exposure_errors.clear()
 
     def _workflow(self) -> dict[str, Any]:
         return json.loads(self._workflow_path.read_text(encoding="utf-8"))

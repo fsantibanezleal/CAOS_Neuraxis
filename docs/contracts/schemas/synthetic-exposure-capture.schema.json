@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neuraxis.ml.fasl-work.com/contracts/synthetic-exposure-capture.schema.json",
+  "title": "Neuraxis synthetic resource exposure sidecar",
+  "type": "object",
+  "required": [
+    "schema",
+    "record_kind",
+    "capture_scope",
+    "identity",
+    "condition_id",
+    "episode_content_sha256",
+    "content_sha256"
+  ],
+  "properties": {
+    "schema": { "const": "synthetic-exposure-capture/1.0.0" },
+    "record_kind": { "const": "engineering_exposure" },
+    "capture_scope": { "const": "synthetic_engineering_only" },
+    "identity": {
+      "type": "object",
+      "required": ["split", "family_id", "tool_schema_lineage", "composition_id", "seed"],
+      "properties": {
+        "split": { "enum": ["train", "validation", "pilot", "confirmatory_test"] },
+        "family_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$" },
+        "tool_schema_lineage": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$" },
+        "composition_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$" },
+        "seed": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "condition_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$" },
+    "episode_content_sha256": { "$ref": "#/$defs/digest" },
+    "schema_version": { "const": "hazard-exposure/1.0.0" },
+    "family_id": { "type": "string", "format": "uuid" },
+    "episode_id": { "type": "string", "format": "uuid" },
+    "context": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$" },
+    "duration_ms": { "type": "number", "exclusiveMinimum": 0 },
+    "event_count": { "type": "integer", "minimum": 0 },
+    "complete": { "type": "boolean" },
+    "censor_reason": { "type": ["string", "null"] },
+    "source_schema_sha256": { "$ref": "#/$defs/digest" },
+    "event_stream_sha256": { "$ref": "#/$defs/digest" },
+    "instrumentation_errors": { "type": "array", "items": { "type": "string" } },
+    "capture_error": { "type": "string", "minLength": 1 },
+    "content_sha256": { "$ref": "#/$defs/digest" }
+  },
+  "oneOf": [
+    { "required": ["schema_version", "family_id", "episode_id", "context", "duration_ms", "event_count", "complete", "censor_reason", "source_schema_sha256", "event_stream_sha256"] },
+    { "required": ["capture_error"] }
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}
