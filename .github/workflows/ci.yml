@@ -1,7 +1,7 @@
 name: Neuraxis CI
 on:
   push:
-    branches: [main, develop]
+    branches: [develop]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,13 +11,15 @@ concurrency:
 jobs:
   application:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -r requirements-api.txt -r requirements-dev.txt 'jsonschema>=4.23,<5'
+      # These gates inspect the runtime and research artifacts; they do not train models.
+      # The server extra keeps the app contract available without downloading torch/XGBoost.
+      - run: python -m pip install -r requirements-operations.txt -r requirements-dev.txt
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
