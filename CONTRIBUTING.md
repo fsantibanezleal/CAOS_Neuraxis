@@ -40,7 +40,7 @@ The develop workflow selects gates from the files changed by each push:
 - Frontend-only changes run the changed-file content scans and the frontend format/build gates. They skip Python runtime and research gates.
 - Source, dependency, workflow, configuration, and unclassified changes run the complete develop gate set. Manual runs and missing or unreachable base commits also take this full path.
 
-The workflow does not execute product test suites, train models, or bake research artifacts. Run the full local source gates before promotion with `python scripts/check_product_gates.py --scope source`; execute and inspect the notebooks separately with `python scripts/run_notebooks.py` when their content or a release changes.
+The workflow does not execute product test suites, train models, or bake research artifacts. Run the full local source gates before promotion with `python scripts/check_product_gates.py --scope source`; execute and inspect the notebooks separately with `python scripts/run_notebooks.py` when their content or a release changes. See the [continuous validation guide](docs/guides/10_continuous-validation.md) for the exact lane map and failure behavior.
 
 ## Code conventions
 
