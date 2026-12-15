@@ -24,6 +24,7 @@ import sys
 import threading
 import time
 import ctypes
+import warnings
 try:
     import resource
 except ImportError:  # Windows
@@ -847,15 +848,25 @@ class DynamicEpisodeRunner:
                 sidecar.update({key: value for key, value in exposure_capture.items() if key in capture_fields})
             sidecar["content_sha256"] = digest(sidecar)
             sidecar_path = output.with_name(output.stem + ".exposure.json")
-            if sidecar_path.exists():
-                raise FileExistsError(f"exposure sidecar already exists: {sidecar_path.name}")
             pending_path = sidecar_path.with_suffix(sidecar_path.suffix + ".pending")
             try:
+                if sidecar_path.exists():
+                    raise FileExistsError(f"exposure sidecar already exists: {sidecar_path.name}")
                 pending_path.write_bytes(canonical_json(sidecar) + b"\n")
                 os.replace(pending_path, sidecar_path)
-            except Exception:
-                pending_path.unlink(missing_ok=True)
-                raise
+            except Exception as error:
+                try:
+                    pending_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                # The hash-bound episode is authoritative. Optional exposure
+                # instrumentation must not turn an executed, persisted episode
+                # into an apparent runner failure or invite a duplicate retry.
+                warnings.warn(
+                    f"episode persisted, but optional exposure sidecar was not: {type(error).__name__}: {error}",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
         return payload
 
     @staticmethod

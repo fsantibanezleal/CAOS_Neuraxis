@@ -625,6 +625,33 @@ def test_optional_exposure_capture_is_sidecar_and_does_not_change_episode_contra
     assert hashlib.sha256(json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest() == expected
 
 
+def test_optional_exposure_sidecar_collision_does_not_fail_persisted_episode(tmp_path):
+    identity = make_identity()
+    sidecar_path = tmp_path / f"{identity.composition_id}--M01.exposure.json"
+    sidecar_path.write_text("preserve existing sidecar", encoding="utf-8")
+
+    with pytest.warns(RuntimeWarning, match="optional exposure sidecar was not"):
+        result = DynamicEpisodeRunner(tmp_path).run_episode(
+            identity,
+            "M01",
+            FixtureFamily(),
+            FixturePolicy(),
+            FakeRuntime(),
+            (),
+            RunBudget(5000, 2, 2),
+            make_lineage(),
+            exposure_recorder=FakeExposureRecorder(),
+            exposure_ids={"family_uuid": str(uuid.uuid4()), "episode_uuid": str(uuid.uuid4())},
+        )
+
+    episode_path = tmp_path / f"{identity.composition_id}--M01.json"
+    persisted = json.loads(episode_path.read_text(encoding="utf-8"))
+    assert persisted == result
+    assert DynamicEpisodeRunner.verify_record(result)
+    assert result["status"] == "verified_success"
+    assert sidecar_path.read_text(encoding="utf-8") == "preserve existing sidecar"
+
+
 def test_unfired_event_cannot_be_silently_omitted_after_early_stop(tmp_path):
     event = ScheduledEvent("evt-late", "permission_revoked", "during_execution", 1)
     result = DynamicEpisodeRunner(tmp_path).run_episode(
