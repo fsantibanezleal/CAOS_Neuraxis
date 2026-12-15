@@ -33,6 +33,7 @@ try {
       for (let i = 0; i < groups.length; i++) {
         await tabs.nth(i).click();
         await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
+        await expect(root.locator('.tabs > .tabpanel:visible')).toHaveCount(1, { timeout: 15000 });
         const panel = root.locator('.tabs > .tabpanel:visible').first();
         await expect(panel).toBeVisible();
         const subtabs = panel.locator('.subtabs > .subtablist > .subtab');
@@ -41,6 +42,7 @@ try {
           if (groups[i]) {
             await subtabs.nth(j).click();
             await expect(subtabs.nth(j)).toHaveAttribute('aria-selected', 'true');
+            await expect(panel.locator('.subtabpanel:visible')).toHaveCount(1, { timeout: 15000 });
           }
           const leaf = groups[i] ? panel.locator('.subtabpanel:visible').first() : panel;
           const title = groups[i] ? await subtabs.nth(j).innerText() : await tabs.nth(i).innerText();
