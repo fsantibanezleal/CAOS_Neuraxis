@@ -89,6 +89,17 @@ def main() -> int:
         print(f"::error::{SENTINEL} is present in a repository that is not {TEMPLATE_REPO}: "
               "run scripts/instantiate.py (it replaces the identity and deletes the sentinel).")
         return 1
+    # Incremental CI may scan only the paths changed by this push. Global
+    # invariants (tree size, sentinel and blueprint files) above still run.
+    # Workflow/config/script changes always select full validation.
+    changed_file = os.environ.get("CAOS_CI_CHANGED_FILES")
+    if changed_file:
+        try:
+            selected = {line.replace("\\", "/") for line in Path(changed_file).read_text(encoding="utf-8").splitlines() if line}
+        except OSError as exc:
+            print(f"::error::cannot read incremental path list: {exc}")
+            return 1
+        files = [rel for rel in files if rel in selected]
     allow = allowlist()
     hits: list[str] = []
     for rel in files:

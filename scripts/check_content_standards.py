@@ -103,7 +103,18 @@ def control_name(cp: int) -> str:
 def tracked_files() -> list[str]:
     # -z: a path with a non-ASCII character is listed verbatim (without it git quotes the path and the file is never read)
     out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
-    return [p for p in out.stdout.decode("utf-8", errors="replace").split("\0") if p]
+    files = [p for p in out.stdout.decode("utf-8", errors="replace").split("\0") if p]
+    # On a content-only develop push, CI passes the exact changed paths. The
+    # allow-list is still validated in full, and every changed file is scanned.
+    changed_file = os.environ.get("CAOS_CI_CHANGED_FILES")
+    if changed_file:
+        selected = {
+            line.replace("\\", "/")
+            for line in Path(changed_file).read_text(encoding="utf-8").splitlines()
+            if line
+        }
+        files = [path for path in files if path in selected]
+    return files
 
 
 def digest(path: Path) -> str:

@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Fail-closed path scope for the develop-only lightweight CI workflow.
+
+The full release workflow is never path-filtered. Unknown files, an unavailable
+base commit, a manual invocation, or an empty diff select the complete develop
+gate set. Only documentation/notebook content and isolated frontend files may
+use their narrower validation lanes.
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+from pathlib import Path
+
+
+def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
+    if force_full or not paths:
+        return {"full": True, "content": False, "frontend": False}
+    content = False
+    frontend = False
+    for raw in paths:
+        if "\n" in raw or "\r" in raw:
+            return {"full": True, "content": False, "frontend": False}
+        path = raw.replace("\\", "/")
+        if path.startswith("./"):
+            path = path[2:]
+        if path.startswith(("docs/", "manuscripts/", "notebooks/")):
+            content = True
+        elif path.startswith("frontend/"):
+            frontend = True
+        else:
+            return {"full": True, "content": False, "frontend": False}
+    return {"full": False, "content": content, "frontend": frontend}
+
+
+def changed_paths(base: str, head: str, root: Path) -> list[str] | None:
+    if not base or not head or set(base) == {"0"} or set(head) == {"0"}:
+        return None
+    try:
+        result = subprocess.run(
+            ["git", "diff", "--name-only", "-z", f"{base}...{head}"],
+            cwd=root,
+            capture_output=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError):
+        return None
+    return [p for p in result.stdout.decode("utf-8", errors="strict").split("\0") if p]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", default="")
+    parser.add_argument("--head", default="HEAD")
+    parser.add_argument("--manual", action="store_true")
+    parser.add_argument("--github-output")
+    args = parser.parse_args()
+    paths = None if args.manual else changed_paths(args.base, args.head, Path.cwd())
+    scope = classify(paths or [], force_full=paths is None)
+    if args.github_output:
+        with Path(args.github_output).open("a", encoding="utf-8", newline="\n") as output:
+            for key, value in scope.items():
+                output.write(f"{key}={'true' if value else 'false'}\n")
+    print("CI scope: " + ("full" if scope["full"] else ", ".join(k for k in ("content", "frontend") if scope[k])))
+    if paths is None:
+        print("Base/head diff unavailable or manual dispatch; selecting full validation.")
+    else:
+        print(f"Classified {len(paths)} changed path(s).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
