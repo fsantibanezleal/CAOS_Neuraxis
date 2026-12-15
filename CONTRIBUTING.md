@@ -30,6 +30,17 @@ This project uses a three-level branch flow:
 - Keep pull requests small and frequent rather than large and batched.
 - Do not disable commit hooks or force-push shared branches.
 
+## Continuous validation
+
+Hosted validation runs on `develop`; the full audited release workflow remains on `main`.
+The develop workflow selects gates from the files changed by each push:
+
+- Documentation, manuscript, notebook, and root contributor/project-documentation changes run the static content, contract, research-artifact, and evidence gates. Repository residue and content-character scans inspect the changed files while still checking their global structure and allow-lists. This lane installs only the schema validator it needs and skips the frontend build and operation-runtime checks.
+- Frontend-only changes run the changed-file content scans and the frontend format/build gates. They skip Python runtime and research gates.
+- Source, dependency, workflow, configuration, and unclassified changes run the complete develop gate set. Manual runs and missing or unreachable base commits also take this full path.
+
+The workflow does not execute product test suites, train models, or bake research artifacts. Run the full local source gates before promotion with `python scripts/check_product_gates.py --scope source`; execute and inspect the notebooks separately with `python scripts/run_notebooks.py` when their content or a release changes.
+
 ## Code conventions
 
 - Code, identifiers, comments, and commit messages are written in **English**.

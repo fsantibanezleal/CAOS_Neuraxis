@@ -19,6 +19,14 @@ def test_content_changes_select_documentation_gates_only():
     }
 
 
+def test_root_project_documentation_selects_content_gates():
+    assert ci_scope.classify(["CONTRIBUTING.md", "README.md"]) == {
+        "full": False,
+        "content": True,
+        "frontend": False,
+    }
+
+
 def test_frontend_changes_select_frontend_gates_only():
     assert ci_scope.classify(["frontend/src/app.tsx", "frontend/package-lock.json"]) == {
         "full": False,
