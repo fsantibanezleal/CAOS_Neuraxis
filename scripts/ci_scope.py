@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 CONTENT_FILES = {"README.md", "CONTRIBUTING.md", "CHANGELOG.md"}
+FRONTEND_INPUTS = {"VERSION", "product.json"}
 
 
 def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
@@ -19,6 +20,7 @@ def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
         return {"full": True, "content": False, "frontend": False, "scan_all": True}
     content = False
     frontend = False
+    full = False
     for raw in paths:
         if "\n" in raw or "\r" in raw:
             return {"full": True, "content": False, "frontend": False, "scan_all": True}
@@ -33,9 +35,16 @@ def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
             content = True
         elif path.startswith("frontend/"):
             frontend = True
+        elif path.startswith("content/"):
+            content = True
+            frontend = True
+        elif path in FRONTEND_INPUTS:
+            frontend = True
+        elif path == "scripts/ci_scope.py":
+            frontend = True
         else:
-            return {"full": True, "content": False, "frontend": False, "scan_all": False}
-    return {"full": False, "content": content, "frontend": frontend, "scan_all": False}
+            full = True
+    return {"full": full, "content": content, "frontend": frontend, "scan_all": False}
 
 
 def changed_paths(base: str, head: str, root: Path) -> list[str] | None:
