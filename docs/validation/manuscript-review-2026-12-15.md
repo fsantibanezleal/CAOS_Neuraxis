@@ -1,3 +1,5 @@
+> Superseded on 2026-12-16 for publication identity. The report version recorded here as v0.02.029 was not the published version. The DOI 10.5281/zenodo.25292225 was published for report v0.02.030. See the current review and publication receipts in the coordinated CAOS_MANAGE record.
+
 # Manuscript content review, 2026-12-15
 
 ## Scope and inputs

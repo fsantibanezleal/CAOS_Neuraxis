@@ -1,5 +1,5 @@
 # CAOS Neuraxis software design
-Date: 2026-12-16. Current deployed display release: 0.02.028; deployment evidence is recorded separately.
+Date: 2026-12-16. Current deployed display release: 0.02.030; deployment evidence is recorded separately.
 
 ## Problem and non-goals
 Provide an inspectable software-control workbench, scientific explanation, complete measured comparison and authenticated local workspace operation. The public companion replays evidence; actual user tools run on the user's loopback service. A browser simulation is visibly labeled and never substituted for native effect evidence.
@@ -189,12 +189,11 @@ acceptance until the live surfaces are reviewed by Felipe.
 
 ### Current deployed baseline
 
-Release 0.02.028 is the deployed baseline. It adopts Reflexmesh 0.1.5 across runtime, operations, notebook and deployment
-environments, and refreshes all 38 bilingual notebooks against the published wheel. The source-bound receipt
-[`docs/validation/0.02.028/release.json`](../validation/0.02.028/release.json) records the exact static and operations
-archive digests, passing develop/main workflows, HTTPS deployment, live operations tests, and browser verification.
-The live shell gate passed 805 measured states with zero failures or waivers across phone and desktop layouts, both
-languages and themes, Focus, the six-step evidence story, and wide-font checks. The live content/tab audit passed 304
-checks with zero errors. Methods, data and results are unchanged from the prior research release. This deployment
-evidence does not substitute for an independent reader's review of manuscripts or notebooks; that review remains open
-in issue #120.
+Release 0.02.030 is deployed at the product subdomain. It adopts Reflexmesh 0.1.5 across runtime, operations, notebook
+and deployment environments, and refreshes all 38 bilingual notebooks against the published wheel. The source-bound
+receipt [`docs/validation/0.02.030/release.json`](../validation/0.02.030/release.json) records the static archive and
+manifest digests, successful develop and main checks, HTTPS deployment, live routes, and operations package version.
+The prior full live shell and content/tab audits remain valid because this release changed the executive source note
+and release records only. Methods, data and measured results remain unchanged from the application release. The report
+and method manuscript have since been published as v0.02.030 and v0.03. Manuscript and notebook acceptance remains
+tracked in issue #120 until its independent review and complete user-facing evidence review are recorded.
