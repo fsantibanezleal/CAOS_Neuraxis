@@ -90,7 +90,7 @@ Every Python requirements file is exactly pinned. Frontend ranges are constraine
 | stage | memory | disk | time | where it runs |
 |---|---|---|---|---|
 | bake | 8 GiB host RAM; bounded workers | 2 GiB extraction limit; 243 MB trace payload | Offline model fitting and episode generation; not a CI job | Maintainer-controlled research host |
-| tests | 8 GiB host RAM | Temporary case data; cleaned after run | Python, contract, browser, and fresh-kernel checks | CI and local disposable workspaces |
+| tests | 8 GiB host RAM | Temporary case data; cleaned after run | Python, contract, browser, and fresh-kernel checks | Local release qualification in disposable workspaces; hosted CI runs cheap guards and the relevant frontend build only |
 | build | 8 GiB host RAM | Static bundle plus immutable evidence | Frontend build and artifact hashing | CI build runner |
 | deploy | 512 MiB service memory; one CPU quota | 24 retained run directories; one-hour retention | Static switch is atomic; service health checked after install | Neuraxis deployment host |
 

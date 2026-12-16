@@ -29,7 +29,9 @@ def test_validation_workload_runs_through_runtime_and_keeps_receipts():
     assert scratch_root, "set NEURAXIS_TEMP_ROOT to the device data-root temp directory before running tests"
     scratch_path = Path(scratch_root)
     scratch_path.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="neuraxis-resource-benchmark-test-", dir=scratch_path) as temporary:
+    # Keep the total workspace path under the Windows MAX_PATH boundary even
+    # when the caller supplies a deeply nested external temporary root.
+    with tempfile.TemporaryDirectory(prefix="nx-", dir=scratch_path) as temporary:
         row = run_case(
             registration,
             (EVENT_TIMINGS[0], OUTCOME_TYPES[0], DEPENDENCY_RELATIONS[0]),

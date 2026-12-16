@@ -2,16 +2,22 @@
 
 Public app: https://neuraxis.ml.fasl-work.com/
 
-Release 0.02.021 adopts `@fasl-work/caos-app-shell` 0.19.12 (exact npm pin) and `CAOS_PRODUCT_TEMPLATE` 0.14.003. `.template-version` records the template baseline and `frontend/package-lock.json` locks the shell artifact. Release 0.02.022 corrects the app's technical-report citation to the stable concept DOI after the 0.02.021 report was published. Prior release sections below retain the shell and template versions current at their release. The GitHub repository is public and the app identifies its Apache-2.0 license. The [0.02.010 release receipt](validation/0.02.010/release.json) records prior build and live evidence; the [0.02.011 release receipt](validation/0.02.011/release.json) records the repository-link change and deployment evidence. The [0.02.012 release receipt](validation/0.02.012/release.json) records deployment, CI, static checks, live operation tests, and route/content/scroll evidence for the tagged [0.02.012 release](https://github.com/fsantibanezleal/CAOS_Neuraxis/releases/tag/v0.02.012).
+Current release baseline: Neuraxis 0.02.028 adopts `CAOS_PRODUCT_TEMPLATE` 0.15.017 and the exact `@fasl-work/caos-app-shell` 0.26.4 pin recorded in `.template-version` and `frontend/package-lock.json`. The [0.02.028 release receipt](validation/0.02.028/release.json) binds the live deployment, source gates, artifact hashes, and routes. Historical sections below retain the package and template versions that applied at each release. The GitHub repository is public and the app identifies its Apache-2.0 license.
 
-Reusable package: https://pypi.org/project/reflexmesh/0.1.2/
+Reusable package: https://pypi.org/project/reflexmesh/0.1.5/
+
+## Hosted CI versus release qualification
+
+The hosted `Neuraxis CI` workflow runs on pushes to `develop` and `main` (or manual dispatch), with a ten-minute job timeout. It checks the CI budget, version coherence, base integrity, template residue, static notebook structure, and README areas. On `develop`, it installs frontend dependencies and runs formatting and the production build only when frontend files changed. Hosted CI does not execute notebooks, fit models, bake or benchmark episodes, run product test suites, or perform browser and release qualification. The main branch has a separate audited static-release build.
+
+Before promoting a task branch, run `python scripts/check_product_gates.py --scope source` for repository, artifact, research, notebook, and Python evidence; run `python scripts/check_product_gates.py --scope frontend` when the frontend changes. Before a deployment-ready `develop` to `main` promotion, run the complete `release` scope against the intended QA origin, inspect its receipts, then use the audited main release workflow and verify the exact deployed manifest and live app. The long scientific checks are release evidence and do not run on every hosted push.
 
 The package's [0.1.1 release](https://github.com/fsantibanezleal/reflexmesh/releases/tag/v0.01.001) adds audited benchmark adequacy and a separate semantic-transfer/routing study. The historical model checkpoints remain versioned with [0.1.0](https://github.com/fsantibanezleal/reflexmesh/releases/tag/v0.01.000). The app's /release.json records the deployed commit and file digests. /data/index.json contains all 14,400 canonical core references; /data/research.json reports the frozen structural transfer, ablations, routing and upstream subsets. /data/semantic-transfer/ contains the separate 1,536-trace study.
 
 For a base installation:
 
 ```sh
-python -m pip install reflexmesh==0.1.2
+python -m pip install reflexmesh==0.1.5
 ```
 
 For the full local learned workbench, use this repository's setup script and requirements-api.txt. Actual tools remain local and require a session token and explicit workspace registration. No token is needed for public canonical replay, and the public /api path is disabled.
