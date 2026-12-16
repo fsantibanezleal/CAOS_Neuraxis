@@ -56,8 +56,7 @@ def type_name(schema: dict) -> str:
         kind = "string" if isinstance(schema["const"], str) else type(schema["const"]).__name__
         return "constant " + kind
     if "enum" in schema:
-        vals = ", ".join(map(str, schema["enum"]))
-        return f"string enum: {vals}"
+        return "string enum"
     typ = schema.get("type")
     if isinstance(typ, list):
         return " or ".join(typ)
@@ -118,7 +117,8 @@ def build(row: list[str]) -> str:
     for field, spec in props.items():
         req = "required" if field in required else "optional"
         field_name = tex(field).replace(r"\_", r"\_\allowbreak{}")
-        rows.append(f"\\texttt{{{field_name}}} & {tex(type_name(spec))} & {req} & {tex(constraint(spec))} \\\\")
+        constraint_text = tex(constraint(spec)).replace(r"\_", r"\_\allowbreak{}")
+        rows.append(f"\\texttt{{{field_name}}} & {tex(type_name(spec))} & {req} & {constraint_text} \\\\")
     if not props and schema.get("oneOf"):
         for alternative in schema["oneOf"]:
             name = alternative.get("$ref", "schema alternative").split("/")[-1]
@@ -132,16 +132,22 @@ def build(row: list[str]) -> str:
     def test_file(test: str) -> str:
         basename = test.split("::", 1)[0].rsplit("/", 1)[-1]
         return path_tex(basename)
+    coverage_tests = list(dict.fromkeys((producer_test, consumer_test)))
+    coverage_sentence = "Producer and consumer coverage is exercised by " + ", ".join(
+        test_file(test) for test in coverage_tests
+    ) + "."
     return rf"""\subsection{{Contract boundary: {tex(ident)}}}\label{{sec:contract-{slug}}}
-The {tex(ident)} boundary uses schema revision {tex(revision)} and is owned by {tex(owner)}. Its purpose is {tex(scope)}. The schema at {path_tex(schema_path)} governs the persisted representation; its source document is {path_list_tex(documents)}, produced by {path_tex(producer)} and consumed by {path_tex(consumer)}. The executable validator is {path_tex(validator)}. Producer and consumer coverage is exercised by {test_file(producer_test)} and {test_file(consumer_test)}; provider substitution is checked by {test_file(swap_test)}. These checks exercise the declared boundary but do not establish the truth of scientific outcomes.
+{{\sloppy
+The {tex(ident)} boundary uses schema revision {tex(revision)} and is owned by {tex(owner)}. Its purpose is {tex(scope)}. The schema at {path_tex(schema_path)} governs the persisted representation. Cataloged source documents are {path_list_tex(documents)}, with producer {path_tex(producer)}, consumer {path_tex(consumer)}, and validator {path_tex(validator)}. {coverage_sentence} Provider substitution is checked by {test_file(swap_test)}. These checks exercise the declared boundary but do not establish the truth of scientific outcomes.
+\par}}
 
 {intro}
 
 Table~\ref{{{field_label}}} enumerates the schema's top-level fields, requiredness, JSON types, and explicit format, range, or enumeration constraints. Units are stated only where the schema or scientific definition supplies them; metadata and identifiers have no physical unit. A JSON type is not itself a scientific measurement. The catalog's unavailable-data rule is: {tex(missing)}. For status \texttt{{{tex(status)}}}, that rule is applied at the named consumer so missing evidence remains unavailable rather than being imputed. The boundary is traceable from source artifact through producer, validator, and its actual consumer.
 
 \small
-\begin{{longtable}}{{p{{.18\linewidth}}p{{.16\linewidth}}p{{.09\linewidth}}p{{.43\linewidth}}}}
-\caption{{Schema fields and declared constraints for the {tex(ident)} boundary, as defined by the product's versioned contract catalog.}}\label{{{field_label}}}\\
+\begin{{longtable}}{{>{{\raggedright\arraybackslash}}p{{.18\linewidth}}>{{\raggedright\arraybackslash}}p{{.16\linewidth}}>{{\raggedright\arraybackslash}}p{{.09\linewidth}}>{{\raggedright\arraybackslash}}p{{.43\linewidth}}}}
+\caption{{\raggedright Schema fields and declared constraints for the {tex(ident)} boundary, as defined by the product's versioned contract catalog.}}\label{{{field_label}}}\\
 \toprule Field & JSON type & Presence & Constraint or unit\\\midrule
 \endfirsthead
 \caption*{{{tex(ident)} schema fields continued}}\\\toprule Field & JSON type & Presence & Constraint or unit\\\midrule

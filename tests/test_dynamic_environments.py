@@ -307,8 +307,16 @@ def test_opt_in_exposure_adapter_records_atomic_resource_revision_writes(tmp_pat
 def test_reflexmesh_exposure_recorder_accepts_the_real_simulator_revision_stream(tmp_path):
     from pipeline.dynamic_environments import new_dynamic_exposure_recorder
 
+    class DeterministicClock:
+        def __init__(self):
+            self.now = 1_000_000_000
+
+        def __call__(self):
+            self.now += 1_000_000
+            return self.now
+
     try:
-        recorder = new_dynamic_exposure_recorder()
+        recorder = new_dynamic_exposure_recorder(clock_ns=DeterministicClock())
     except RuntimeError as error:
         pytest.skip(str(error))
     registration = _registration("file_transform")
@@ -324,7 +332,6 @@ def test_reflexmesh_exposure_recorder_accepts_the_real_simulator_revision_stream
         resource = environment._read("source")
         resource["data"]["probe"] = "synthetic"
         environment._write("source", resource)
-        time.sleep(0.001)  # Ensure the measured interval exceeds the host clock's resolution.
         record = environment.finish_exposure_capture(outcome_status="completed_verified")
         assert record["complete"] is True, record
         assert record["event_count"] == 1
