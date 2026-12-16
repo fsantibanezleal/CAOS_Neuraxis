@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-16",
+  "version": "0.02.028",
+  "task_pull_request": 202,
+  "pull_request": 203,
+  "deployed_app_commit": "0f80c4edf67cf644e58efb6aeb28bc3a9eb43cb0",
+  "static_release": "0f80c4edf67c-ae81fde4bcf5",
+  "static_archive_sha256": "ae81fde4bcf5fc3b58ce4b924797fa1ca61823604db93d51c006bb193d05b957",
+  "static_manifest_files": 16072,
+  "operations_release": "0f80c4edf67c-ec693459e353",
+  "operations_archive_sha256": "ec693459e353255435398498c294732f9d0bc2ec914fc296f838eca732515125",
+  "hosted_checks": {
+    "develop_ci": 49686671405,
+    "main_ci": 49688084243,
+    "audited_static_release_build": 49688127271,
+    "conclusion": "success"
+  },
+  "local_gates": {
+    "source_release_gate": "passed at commit 61712b7; full source gates, complete Python suite; 3 skipped",
+    "notebook_execution": "38 of 38 EN/ES notebooks; fresh-kernel run and copy-only freshness run passed",
+    "notebook_quality": "structure, mirrored trees, depth, coverage, figures and internal-name checks passed",
+    "frontend": "format passed; 42 tests passed; production TypeScript/Vite build passed",
+    "static_archive": "passed at main commit 0f80c4e; 16,072 files; archive SHA-256 recorded above"
+  },
+  "live_evidence": {
+    "base": "https://neuraxis.ml.fasl-work.com",
+    "manifest_commit": "0f80c4edf67cf644e58efb6aeb28bc3a9eb43cb0",
+    "manifest_version": "0.02.028",
+    "manifest_files": 16072,
+    "verified_file_count": 22,
+    "primary_routes": [
+      "/introduction",
+      "/methodology",
+      "/implementation",
+      "/experiments",
+      "/benchmark"
+    ],
+    "shell_gate": "805 measured states; zero failures; zero waivers; phone 390x844 and desktop 1600x900; EN/ES; light/dark; Focus, story, and wide-font checks",
+    "content_gate": "304 content/tab checks; zero errors; widths 360 and 1600; EN/ES; light/dark",
+    "operations": {
+      "service_commit": "0f80c4edf67cf644e58efb6aeb28bc3a9eb43cb0",
+      "engine": "reflexmesh 0.1.5",
+      "public_api_config_status": 404,
+      "owned_compound": "10 findings; 9 native receipts; export hash verified; cross-session isolation passed; deleted",
+      "uploaded_files": "3 findings; 9 native receipts; input/accepted files verified; cross-session isolation passed; deleted"
+    },
+    "https_tls_verified": true,
+    "dns_addresses": [
+      "89.167.4.175"
+    ]
+  },
+  "scientific_scope": {
+    "methods_changed": false,
+    "data_changed": false,
+    "results_changed": false,
+    "core_result": "M12 solved 1160/1200; M01 solved 1200/1200; unchanged",
+    "reflexmesh_efficacy_claim": false,
+    "manuscripts_published_to_zenodo": false,
+    "publication_reason": "No manuscript or scientific result changed in this software/package release."
+  },
+  "release_note": "Adopts Reflexmesh 0.1.5 throughout Neuraxis, refreshes all 38 bilingual notebooks, and verifies the exact static and native service deployment. No scientific conclusion changed."
+}
