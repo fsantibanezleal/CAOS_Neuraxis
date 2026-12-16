@@ -31,7 +31,7 @@ def test_spanish_figure_interpretation_rebuild_is_idempotent(tmp_path: Path) -> 
     )
     notebook = {
         "cells": [
-            {"cell_type": "code", "source": ["display(Image(data=image))\n"], "metadata": {}},
+            {"cell_type": "code", "source": ["plot_core_success = True\ndisplay(Image(data=image))\n"], "metadata": {}},
             {
                 "cell_type": "markdown",
                 "source": [f"{repeated_caption}\n\n{repeated_caption}\n"],
@@ -58,9 +58,11 @@ def test_spanish_figure_interpretation_rebuild_is_idempotent(tmp_path: Path) -> 
     ]
     assert not any("gráfico 1" in text.lower() for text in first_markdown)
     assert len(first_markdown) == 2
-    assert "Este panel de nivel 1" in first_markdown[0]
-    assert "En el nivel 1" in first_markdown[1]
-    assert first["cells"][1]["cell_type"] == "code"
+    assert "éxito por familia" in first_markdown[0]
+    assert "Medida nueva:" in first_markdown[0]
+    assert "La finalización de C01" in first_markdown[1]
+    assert "En el nivel 1" not in first_markdown[0]
+    assert [cell["cell_type"] for cell in first["cells"]] == ["markdown", "code", "markdown"]
 
     LESSONS.enrich_figure_explanations(tmp_path)
     second = json.loads(notebook_path.read_text(encoding="utf-8"))
@@ -70,6 +72,26 @@ def test_spanish_figure_interpretation_rebuild_is_idempotent(tmp_path: Path) -> 
         if cell["cell_type"] == "markdown"
     ]
     assert second_markdown == first_markdown
+
+
+def test_notebook_figures_have_no_level_and_code_step_boilerplate() -> None:
+    forbidden = (
+        "panel calculates the declared",
+        "the code step is",
+        "plot executes the step",
+        "remains descriptive evidence from the declared task family",
+        "el paso de código es",
+        "ejecuta el paso comparar",
+        "es evidencia descriptiva de la familia declarada",
+    )
+    for path in (ROOT / "notebooks").glob("*/*/*.ipynb"):
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        markdown = "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"]
+            if cell.get("cell_type") == "markdown"
+        ).casefold()
+        assert not any(phrase in markdown for phrase in forbidden), path
 
 
 def test_matched_xgboost_run_follows_policy_aggregate_in_both_languages() -> None:

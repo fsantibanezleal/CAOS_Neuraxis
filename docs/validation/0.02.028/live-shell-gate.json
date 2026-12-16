@@ -1,0 +1,842 @@
+{
+  "ok": true,
+  "base": "https://neuraxis.ml.fasl-work.com/",
+  "expectBrand": "Neuraxis",
+  "sizes": "390x844,1600x900",
+  "themes": "light,dark",
+  "langs": "en,es",
+  "wideFontSizes": "390x844,1280x800",
+  "states": 805,
+  "minima": {
+    "drawnShare": null,
+    "stageFill": null
+  },
+  "waivers": [],
+  "docWalks": [
+    {
+      "route": "/introduction",
+      "lang": "en",
+      "trail": "",
+      "samples": 25,
+      "budgetSamples": 125,
+      "ms": 4946,
+      "budgetMs": 92500
+    },
+    {
+      "route": "/introduction",
+      "lang": "en",
+      "trail": "executive > context",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 158,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/introduction",
+      "lang": "en",
+      "trail": "executive > situation",
+      "samples": 32,
+      "budgetSamples": 132,
+      "ms": 8332,
+      "budgetMs": 96000
+    },
+    {
+      "route": "/introduction",
+      "lang": "en",
+      "trail": "executive > trends",
+      "samples": 3,
+      "budgetSamples": 103,
+      "ms": 103,
+      "budgetMs": 81500
+    },
+    {
+      "route": "/introduction",
+      "lang": "en",
+      "trail": "executive > proposal",
+      "samples": 25,
+      "budgetSamples": 125,
+      "ms": 5033,
+      "budgetMs": 92500
+    },
+    {
+      "route": "/introduction",
+      "lang": "en",
+      "trail": "technical",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 240,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/introduction",
+      "lang": "en",
+      "trail": "technical > foundations > biology",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 342,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/introduction",
+      "lang": "en",
+      "trail": "technical > foundations > formal",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 510,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/introduction",
+      "lang": "en",
+      "trail": "technical > practice",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 183,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/introduction",
+      "lang": "en",
+      "trail": "technical > practice > honesty",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 192,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/methodology",
+      "lang": "en",
+      "trail": "",
+      "samples": 7,
+      "budgetSamples": 107,
+      "ms": 412,
+      "budgetMs": 83500
+    },
+    {
+      "route": "/methodology",
+      "lang": "en",
+      "trail": "fast > supervised",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 391,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/methodology",
+      "lang": "en",
+      "trail": "fast > sequential",
+      "samples": 7,
+      "budgetSamples": 107,
+      "ms": 567,
+      "budgetMs": 83500
+    },
+    {
+      "route": "/methodology",
+      "lang": "en",
+      "trail": "fast > modelbased",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 439,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/methodology",
+      "lang": "en",
+      "trail": "coordination",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 333,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/methodology",
+      "lang": "en",
+      "trail": "coordination > metacontrol",
+      "samples": 7,
+      "budgetSamples": 107,
+      "ms": 530,
+      "budgetMs": 83500
+    },
+    {
+      "route": "/implementation",
+      "lang": "en",
+      "trail": "",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 196,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "en",
+      "trail": "runtime > features",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 199,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "en",
+      "trail": "engines",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 170,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/implementation",
+      "lang": "en",
+      "trail": "engines > recurrent",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 239,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "en",
+      "trail": "engines > planning",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 229,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "en",
+      "trail": "product",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 294,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "en",
+      "trail": "product > pipeline",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 191,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "en",
+      "trail": "product > deployment",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 227,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "en",
+      "trail": "",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 252,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "en",
+      "trail": "protocol > splits",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 247,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "en",
+      "trail": "protocol > metrics",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 330,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "en",
+      "trail": "tests",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 205,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "en",
+      "trail": "tests > ablations",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 288,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "en",
+      "trail": "evidence",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 235,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "en",
+      "trail": "evidence > compound",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 286,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/benchmark",
+      "lang": "en",
+      "trail": "",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 175,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/benchmark",
+      "lang": "en",
+      "trail": "outcomes > event-response",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 189,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/benchmark",
+      "lang": "en",
+      "trail": "outcomes > adequacy",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 162,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/benchmark",
+      "lang": "en",
+      "trail": "outcomes > semantic",
+      "samples": 15,
+      "budgetSamples": 115,
+      "ms": 1534,
+      "budgetMs": 87500
+    },
+    {
+      "route": "/benchmark",
+      "lang": "en",
+      "trail": "outcomes > findings",
+      "samples": 72,
+      "budgetSamples": 172,
+      "ms": 2514,
+      "budgetMs": 116000
+    },
+    {
+      "route": "/benchmark",
+      "lang": "en",
+      "trail": "outcomes > robustness",
+      "samples": 67,
+      "budgetSamples": 167,
+      "ms": 2207,
+      "budgetMs": 113500
+    },
+    {
+      "route": "/benchmark",
+      "lang": "en",
+      "trail": "diagnostics",
+      "samples": 115,
+      "budgetSamples": 215,
+      "ms": 3788,
+      "budgetMs": 137500
+    },
+    {
+      "route": "/benchmark",
+      "lang": "en",
+      "trail": "diagnostics > confusion",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 259,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/benchmark",
+      "lang": "en",
+      "trail": "provenance",
+      "samples": 3,
+      "budgetSamples": 103,
+      "ms": 78,
+      "budgetMs": 81500
+    },
+    {
+      "route": "/introduction",
+      "lang": "es",
+      "trail": "",
+      "samples": 25,
+      "budgetSamples": 125,
+      "ms": 5038,
+      "budgetMs": 92500
+    },
+    {
+      "route": "/introduction",
+      "lang": "es",
+      "trail": "executive > context",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 163,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/introduction",
+      "lang": "es",
+      "trail": "executive > situation",
+      "samples": 40,
+      "budgetSamples": 140,
+      "ms": 8684,
+      "budgetMs": 100000
+    },
+    {
+      "route": "/introduction",
+      "lang": "es",
+      "trail": "executive > trends",
+      "samples": 3,
+      "budgetSamples": 103,
+      "ms": 153,
+      "budgetMs": 81500
+    },
+    {
+      "route": "/introduction",
+      "lang": "es",
+      "trail": "executive > proposal",
+      "samples": 25,
+      "budgetSamples": 125,
+      "ms": 5044,
+      "budgetMs": 92500
+    },
+    {
+      "route": "/introduction",
+      "lang": "es",
+      "trail": "technical",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 233,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/introduction",
+      "lang": "es",
+      "trail": "technical > foundations > biology",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 282,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/introduction",
+      "lang": "es",
+      "trail": "technical > foundations > formal",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 515,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/introduction",
+      "lang": "es",
+      "trail": "technical > practice",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 184,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/introduction",
+      "lang": "es",
+      "trail": "technical > practice > honesty",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 190,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/methodology",
+      "lang": "es",
+      "trail": "",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 409,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/methodology",
+      "lang": "es",
+      "trail": "fast > supervised",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 394,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/methodology",
+      "lang": "es",
+      "trail": "fast > sequential",
+      "samples": 7,
+      "budgetSamples": 107,
+      "ms": 593,
+      "budgetMs": 83500
+    },
+    {
+      "route": "/methodology",
+      "lang": "es",
+      "trail": "fast > modelbased",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 2963,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/methodology",
+      "lang": "es",
+      "trail": "coordination",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 342,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/methodology",
+      "lang": "es",
+      "trail": "coordination > metacontrol",
+      "samples": 7,
+      "budgetSamples": 107,
+      "ms": 523,
+      "budgetMs": 83500
+    },
+    {
+      "route": "/implementation",
+      "lang": "es",
+      "trail": "",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 224,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "es",
+      "trail": "runtime > features",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 166,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "es",
+      "trail": "engines",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 154,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/implementation",
+      "lang": "es",
+      "trail": "engines > recurrent",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 196,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/implementation",
+      "lang": "es",
+      "trail": "engines > planning",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 245,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "es",
+      "trail": "product",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 259,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "es",
+      "trail": "product > pipeline",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 182,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/implementation",
+      "lang": "es",
+      "trail": "product > deployment",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 223,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "es",
+      "trail": "",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 259,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "es",
+      "trail": "protocol > splits",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 242,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/experiments",
+      "lang": "es",
+      "trail": "protocol > metrics",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 290,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "es",
+      "trail": "tests",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 169,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/experiments",
+      "lang": "es",
+      "trail": "tests > ablations",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 257,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "es",
+      "trail": "evidence",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 202,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/experiments",
+      "lang": "es",
+      "trail": "evidence > compound",
+      "samples": 6,
+      "budgetSamples": 106,
+      "ms": 293,
+      "budgetMs": 83000
+    },
+    {
+      "route": "/benchmark",
+      "lang": "es",
+      "trail": "",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 198,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/benchmark",
+      "lang": "es",
+      "trail": "outcomes > event-response",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 203,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/benchmark",
+      "lang": "es",
+      "trail": "outcomes > adequacy",
+      "samples": 4,
+      "budgetSamples": 104,
+      "ms": 185,
+      "budgetMs": 82000
+    },
+    {
+      "route": "/benchmark",
+      "lang": "es",
+      "trail": "outcomes > semantic",
+      "samples": 15,
+      "budgetSamples": 115,
+      "ms": 1540,
+      "budgetMs": 87500
+    },
+    {
+      "route": "/benchmark",
+      "lang": "es",
+      "trail": "outcomes > findings",
+      "samples": 86,
+      "budgetSamples": 186,
+      "ms": 2966,
+      "budgetMs": 123000
+    },
+    {
+      "route": "/benchmark",
+      "lang": "es",
+      "trail": "outcomes > robustness",
+      "samples": 75,
+      "budgetSamples": 175,
+      "ms": 2465,
+      "budgetMs": 117500
+    },
+    {
+      "route": "/benchmark",
+      "lang": "es",
+      "trail": "diagnostics",
+      "samples": 121,
+      "budgetSamples": 221,
+      "ms": 3997,
+      "budgetMs": 140500
+    },
+    {
+      "route": "/benchmark",
+      "lang": "es",
+      "trail": "diagnostics > confusion",
+      "samples": 5,
+      "budgetSamples": 105,
+      "ms": 239,
+      "budgetMs": 82500
+    },
+    {
+      "route": "/benchmark",
+      "lang": "es",
+      "trail": "provenance",
+      "samples": 3,
+      "budgetSamples": 103,
+      "ms": 94,
+      "budgetMs": 81500
+    }
+  ],
+  "storyContexts": [
+    {
+      "mode": "1600x900 light en story",
+      "routes": 6
+    },
+    {
+      "mode": "390x844 light en story",
+      "routes": 6
+    },
+    {
+      "mode": "390x844 light es story",
+      "routes": 6
+    },
+    {
+      "mode": "390x844 dark en story",
+      "routes": 6
+    },
+    {
+      "mode": "390x844 dark es story",
+      "routes": 6
+    },
+    {
+      "mode": "1600x900 light es story",
+      "routes": 6
+    },
+    {
+      "mode": "1600x900 dark en story",
+      "routes": 6
+    },
+    {
+      "mode": "1600x900 dark es story",
+      "routes": 6
+    }
+  ],
+  "checks": {},
+  "captures": 130,
+  "failures": [],
+  "artifactChecks": [
+    {
+      "path": "/data/semantic-transfer/report.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    },
+    {
+      "path": "/data/index.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    },
+    {
+      "path": "/data/semantic-transfer/index.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    },
+    {
+      "path": "/data/episodes/M12-C07-delayed_observation-40000.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    },
+    {
+      "path": "/data/episodes/M01-C07-delayed_observation-40000.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    },
+    {
+      "path": "/operations/release-compound-70000.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    },
+    {
+      "path": "/data/event-responses/report.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    },
+    {
+      "path": "/data/benchmark-adequacy.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    },
+    {
+      "path": "/data/semantic-transfer/episodes/M12-D01-nominal-82000.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    },
+    {
+      "path": "/data/semantic-routing-study/analysis.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    },
+    {
+      "path": "/data/research.json",
+      "ok": true,
+      "first": "{",
+      "transportRetry": false
+    }
+  ]
+}

@@ -37,12 +37,19 @@ def test_frontend_scope_does_not_run_source_or_notebook_gates(monkeypatch):
     assert [label for label, _ in calls] == ["frontend formatting", "frontend tests", "frontend production build"]
 
 
-def test_ci_and_release_workflows_enforce_content_depth():
+def test_content_depth_is_local_and_not_repeated_in_ci_or_release_workflows():
     expected = {
         "python scripts/check_manuscript_depth.py .",
         "python scripts/check_notebook_depth.py .",
     }
-    for workflow in (ROOT / ".github/workflows/ci.yml", ROOT / ".github/workflows/build-release.yml"):
-        source = workflow.read_text(encoding="utf-8")
-        for command in expected:
-            assert command in source
+    ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    release = (ROOT / ".github/workflows/build-release.yml").read_text(encoding="utf-8")
+    assert all(command not in ci for command in expected)
+    assert all(command not in release for command in expected)
+    assert "python scripts/package_static.py" in release
+
+
+def test_release_verification_documents_local_content_qualification():
+    source = (ROOT / "docs/release-verification.md").read_text(encoding="utf-8")
+    assert "Scientific checks are local pre-promotion evidence" in source
+    assert "static release workflow only builds and packages" in source

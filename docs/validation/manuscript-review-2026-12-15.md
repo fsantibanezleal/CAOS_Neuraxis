@@ -21,6 +21,14 @@ Primary result inputs: `data/derived/index.json`, `data/derived/benchmark-adequa
 
 ## Shared findings and verdict
 
-The independent checks pass: manuscript depth, coverage, scientific voice, and internal-name checks. Fresh notebook execution is separately recorded by its run gate. One manuscript fact discrepancy and matching EN/ES notebook wording were corrected without changing the raw episodes or derived outcomes. Both titles remain supported by their result figures and tables. **Content review passes after the count correction.** The M12 negative result remains valid for the published benchmark; these manuscripts do not establish a metacontrol advantage, open-world performance, or biological equivalence.
+The automated manuscript depth, coverage, scientific-voice, and internal-name gates pass. Fresh notebook execution is separately recorded by its run gate. These checks and this author-led source-to-artifact audit are not an independent reader review; no independent reader acceptance is recorded. One manuscript fact discrepancy and matching EN/ES notebook wording were corrected without changing the raw episodes or derived outcomes. Both titles remain supported by their result figures and tables. **The internal source-to-artifact audit passes after the count correction; publication review remains open.** The M12 negative result remains valid for the published benchmark; these manuscripts do not establish a metacontrol advantage, open-world performance, or biological equivalence.
 
 This verdict supports preparing new versions of the existing Zenodo records after the corrected source and its PDF are built with their reserved version DOI. It does not certify the proposed method as effective or close the separate held-out evaluation and method-development work.
+
+## Rebuild and rendered review, 2026-12-16
+
+Both current manuscript sources were rebuilt with the official CAOS release tool after version-specific DOI reservation. The technical report is v0.02.029 at DOI `10.5281/zenodo.25292225`. The M12 preprint is v0.03 at DOI `10.5281/zenodo.25292027`. Each clean build reports zero warnings, overfull boxes, and underfull boxes. The report is 58 pages and the M12 preprint is 21 pages. Current measured content is 19,846 report words, 25 equations, 11 figures, 31 tables, 35 references and three algorithms, plus 7,204 M12 words, 12 equations, six figures, four tables, 25 references and one algorithm.
+
+All 58 report pages and all 21 M12 pages were rendered to contact sheets and visually reviewed. The report bibliography now fits across two balanced pages. The long status-enumeration contract row is compact and readable. Figures render as embedded content, with no placeholder outputs. The updated local PDFs match the staged build outputs byte-for-byte.
+
+This is author-run source and rendered-output QA. The independent-reader acceptance required for publication is still open. The reserved Zenodo drafts have not been uploaded or published, and no claim of completed publication is made.

@@ -18,9 +18,9 @@
 \author{Felipe Santib\'a\~nez-Leal\\CAOS open-research programme}
 \date{}
 \newcommand{\doctype}{Preprint}
-\newcommand{\docversion}{v0.02}
-\newcommand{\docdate}{30 October 2026}
-\newcommand{\versiondoi}{10.5281/zenodo.23821087}
+\newcommand{\docversion}{v0.03}
+\newcommand{\docdate}{16 December 2026}
+\newcommand{\versiondoi}{10.5281/zenodo.25292027}
 \newcommand{\conceptdoi}{10.5281/zenodo.23784117}
 \newcommand{\docrepo}{github.com/fsantibanezleal/CAOS\_Neuraxis}
 \newcommand{\headerblock}{%
@@ -198,8 +198,12 @@ The high-level procedure below describes control ownership rather than a claim a
 \State $a_f \gets \arg\max_{a\in A^{adm}} S(a\mid o,h)$
 \If{proposal $z$ is pending or complete}
   \State $z \gets \Call{PollBounded}{z}$
-  \If{$\Call{CurrentBinding}{g,o,A,v}=\Call{BindingAtRequest}{z}$ and $\Call{BrokerPreview}{a(z),v}=\text{admissible}$}
-    \State $a_f \gets \Call{CompareProposalAndFastAction}{z,a_f}$
+  \If{$\Call{CurrentBinding}{g,o,A,v}=\Call{BindingAtRequest}{z}$}
+    \If{$\Call{BrokerPreview}{a(z),v}=\text{admissible}$}
+      \State $a_f \gets \Call{CompareProposalAndFastAction}{z,a_f}$
+    \Else
+      \State \Call{RecordInvalidation}{z}; \State discard $z$
+    \EndIf
   \Else
     \State \Call{RecordInvalidation}{z}; \State discard $z$
   \EndIf
@@ -262,7 +266,7 @@ The 95\% seed-cluster bootstrap interval for M12 core success collapses to 96.67
 \centering\small
 \caption{Evaluation populations, measured outcomes, and inference boundaries for the separately reported evidence lanes and denominators.}
 \label{tab:evaluation-populations}
-\begin{tabularx}{\linewidth}{l r X X}\toprule
+\begin{tabularx}{\linewidth}{l r >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}\toprule
 Population & Episodes & Construction and observation & Inference boundary \\\midrule
 Core & 14,400 & 20 families, six variants, ten seeds and twelve methods & Authored workload; saturated baseline and sparse seed variation \\
 Structural transfer & 24 & Held-out compositions; M04 24/24 and M12 21/24 & Small descriptive sample \\
@@ -272,8 +276,6 @@ Event-response audit & 4,320 & Post-hoc response, invariant, re-verification and
 \end{table}
 
 Table~\\ref{tab:evaluation-populations} preserves each evidence lane and its permitted interpretation. The result index records the status of each frozen episode. A valid hash proves identity with archived bytes, while the independent task checker supplies the outcome. Replay verifies that the same record is read; it is not a fresh experiment. A future run requires a new run identifier, source and package lineage, execution environment, randomization record, and frozen denominator before its outcomes can be compared with these data.
-
-The native runtime audit and task-performance benchmark answer different questions. A separate numerical export check compares selected Rust outputs with Python reference outputs and reports maximum absolute probability error below the declared tolerance for its tested vectors. This supports parity for the tested checkpoint and inputs, not calibration, policy quality, or invariance over all inputs. Likewise, zero declared contract violations among recorded episodes is bounded evidence about those traces, not proof that no malformed or stale proposal can be admitted under every concurrent schedule. Release claims should name the tested methods, checkpoints, vectors, and denominators.
 
 The native runtime audit and task-performance benchmark answer different questions. A separate numerical export check compares selected Rust outputs with Python reference outputs and reports maximum absolute probability error below the declared tolerance for its tested vectors. This supports parity for the tested checkpoint and inputs, not calibration, policy quality, or invariance over all inputs. Likewise, zero declared contract violations among recorded episodes is bounded evidence about those traces, not proof that no malformed or stale proposal can be admitted under every concurrent schedule. Release claims should name tested methods, checkpoints, vectors, and denominators.
 
@@ -289,7 +291,7 @@ Table~\ref{tab:component-interpretation} separates each component's intended mec
 \centering\small
 \caption{Interpretation of four component removals against mechanism exposure and measured task-success outcomes on the 1,200-episode core suite.}
 \label{tab:component-interpretation}
-\begin{tabular}{p{.20\linewidth}p{.24\linewidth}p{.22\linewidth}p{.22\linewidth}}\toprule
+\begin{tabular}{>{\raggedright\arraybackslash}p{.20\linewidth}>{\raggedright\arraybackslash}p{.24\linewidth}>{\raggedright\arraybackslash}p{.22\linewidth}>{\raggedright\arraybackslash}p{.22\linewidth}}\toprule
 Removed component & Intended role & Observed evidence & Supported interpretation \\\midrule
 Memory & Preserve episode-local history & Same 1,160/1,200 success & No identified contribution on this suite \\
 Effect information & Condition updates on observed effects & Same 1,160/1,200 success & No identified contribution on this suite \\
@@ -304,7 +306,7 @@ Table~\ref{tab:invariants} links critical runtime invariants to their enforcemen
 \centering\small
 \caption{Runtime invariants, enforcing boundaries, and attempted-event evidence for revision-bound action execution in evaluated software tasks.}
 \label{tab:invariants}
-\begin{tabular}{p{.29\linewidth}p{.23\linewidth}p{.34\linewidth}}\toprule
+\begin{tabular}{>{\raggedright\arraybackslash}p{.29\linewidth}>{\raggedright\arraybackslash}p{.23\linewidth}>{\raggedright\arraybackslash}p{.34\linewidth}}\toprule
 Invariant & Enforcing boundary & Required evidence \\\midrule
 Only current admitted actions execute & Native broker & Attempted denied and stale actions with effect records \\
 Planner assumptions remain current & Binding validator and broker & Proposal replay after each bound-field mutation \\

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.02.030] - 2026-12-16
+
+- Correct the bilingual executive benchmark citation so it names the release that contains the evidence, and add a version-bound regression test.
+
+## [0.02.029] - 2026-12-16
+
+- Rebuild the technical report and metacontrol manuscript from the current LaTeX sources, correct the generated contract-table wrapping, and prepare updated versions for the existing Zenodo concepts. Preserve all frozen outcomes and negative findings.
+
 ## [0.02.028] - 2026-12-16
 
 - Adopt Reflexmesh 0.1.5 across runtime, operations, notebook and deployment pins. Refresh and execute all 38 bilingual notebooks against the published wheel; scientific results remain unchanged.

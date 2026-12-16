@@ -2,16 +2,22 @@
 
 Public app: https://neuraxis.ml.fasl-work.com/
 
-Release 0.02.021 adopts `@fasl-work/caos-app-shell` 0.19.12 (exact npm pin) and `CAOS_PRODUCT_TEMPLATE` 0.14.003. `.template-version` records the template baseline and `frontend/package-lock.json` locks the shell artifact. Release 0.02.022 corrects the app's technical-report citation to the stable concept DOI after the 0.02.021 report was published. Prior release sections below retain the shell and template versions current at their release. The GitHub repository is public and the app identifies its Apache-2.0 license. The [0.02.010 release receipt](validation/0.02.010/release.json) records prior build and live evidence; the [0.02.011 release receipt](validation/0.02.011/release.json) records the repository-link change and deployment evidence. The [0.02.012 release receipt](validation/0.02.012/release.json) records deployment, CI, static checks, live operation tests, and route/content/scroll evidence for the tagged [0.02.012 release](https://github.com/fsantibanezleal/CAOS_Neuraxis/releases/tag/v0.02.012).
+Current release baseline: Neuraxis 0.02.028 adopts `CAOS_PRODUCT_TEMPLATE` 0.15.017 and the exact `@fasl-work/caos-app-shell` 0.26.4 pin recorded in `.template-version` and `frontend/package-lock.json`. The [0.02.028 release receipt](validation/0.02.028/release.json) binds the live deployment, source gates, artifact hashes, and routes. Historical sections below retain the package and template versions that applied at each release. The GitHub repository is public and the app identifies its Apache-2.0 license.
 
-Reusable package: https://pypi.org/project/reflexmesh/0.1.2/
+Reusable package: https://pypi.org/project/reflexmesh/0.1.5/
+
+## Hosted CI versus release qualification
+
+The hosted `Neuraxis CI` workflow runs on pushes to `develop` and `main` (or manual dispatch), with a ten-minute job timeout. It checks the CI budget, version coherence, base integrity, template residue, static notebook structure, and README areas. On `develop`, it installs frontend dependencies and runs formatting and the production build only when frontend files changed. Hosted CI does not execute notebooks, fit models, bake or benchmark episodes, run product test suites, or perform browser and release qualification. The main branch has a separate audited static-release build.
+
+Before promoting a task branch, run `python scripts/check_product_gates.py --scope source` for repository, artifact, research, notebook, and Python evidence; run `python scripts/check_product_gates.py --scope frontend` when the frontend changes. Before a deployment-ready `develop` to `main` promotion, run the complete `release` scope against the intended QA origin, inspect its receipts, then use the audited main release workflow and verify the exact deployed manifest and live app. Scientific checks are local pre-promotion evidence. The static release workflow only builds and packages the already-qualified frontend; it does not repeat manuscript, notebook, research, or Python test suites in CI/CD.
 
 The package's [0.1.1 release](https://github.com/fsantibanezleal/reflexmesh/releases/tag/v0.01.001) adds audited benchmark adequacy and a separate semantic-transfer/routing study. The historical model checkpoints remain versioned with [0.1.0](https://github.com/fsantibanezleal/reflexmesh/releases/tag/v0.01.000). The app's /release.json records the deployed commit and file digests. /data/index.json contains all 14,400 canonical core references; /data/research.json reports the frozen structural transfer, ablations, routing and upstream subsets. /data/semantic-transfer/ contains the separate 1,536-trace study.
 
 For a base installation:
 
 ```sh
-python -m pip install reflexmesh==0.1.2
+python -m pip install reflexmesh==0.1.5
 ```
 
 For the full local learned workbench, use this repository's setup script and requirements-api.txt. Actual tools remain local and require a session token and explicit workspace registration. No token is needed for public canonical replay, and the public /api path is disabled.
@@ -99,3 +105,13 @@ PR [#133](https://github.com/fsantibanezleal/CAOS_Neuraxis/pull/133) promoted th
 The public HTTPS manifest reports version 0.02.026 and the deployed app source commit. DNS resolved to `89.167.4.175`; all thirteen app and evidence-story routes returned HTTP 200; `/api/config` returned 404 as expected. The full production shell gate passed 1,789 measured states with zero failures and zero waivers. The source-bound [release receipt](validation/0.02.026/release.json) records the exact archive, CI, local checks, live routes, and shell-gate evidence.
 
 This release fixes a loading-state omission discovered by the v0.02.025 production gate on the initial Benchmark evidence-index request. Version 0.02.026 declares the panel's loading and busy states. The UI fix does not change methods, data, results, or conclusions: M12 remains 1,160/1,200 core episodes versus M01 at 1,200/1,200. The technical report remains v0.02.021 at [10.5281/zenodo.23875344](https://doi.org/10.5281/zenodo.23875344); the M12 preprint remains v0.02 at [10.5281/zenodo.23821087](https://doi.org/10.5281/zenodo.23821087).
+
+## 0.02.028 deployed release
+
+PR [#202](https://github.com/fsantibanezleal/CAOS_Neuraxis/pull/202) adopted Reflexmesh 0.1.5 and refreshed all 38 bilingual notebooks; PR [#203](https://github.com/fsantibanezleal/CAOS_Neuraxis/pull/203) promoted the validated release to main at 0f80c4edf67cf644e58efb6aeb28bc3a9eb43cb0. Develop CI [49686671405](https://github.com/fsantibanezleal/CAOS_Neuraxis/actions/runs/49686671405), main CI [49688084243](https://github.com/fsantibanezleal/CAOS_Neuraxis/actions/runs/49688084243), and the audited static release build [49688127271](https://github.com/fsantibanezleal/CAOS_Neuraxis/actions/runs/49688127271) passed.
+
+The static release 0f80c4edf67c-ae81fde4bcf5 has SHA-256 ae81fde4bcf5fc3b58ce4b924797fa1ca61823604db93d51c006bb193d05b957 and covers 16,072 files. The separate bounded operations service is installed from the same commit with Reflexmesh 0.1.5. Live verification at [neuraxis.ml.fasl-work.com](https://neuraxis.ml.fasl-work.com) confirmed the HTTPS release manifest, 22 file digests, and five primary routes. The DNS A record resolves to 89.167.4.175.
+
+The live shell gate passed 805 measured states with zero failures or waivers over mobile and desktop layouts, English and Spanish, light and dark themes, Focus, the six-step evidence story, and wide-font checks. The live content/tab audit passed 304 checks with zero errors. Hosted operations checks passed for a compound task and an uploaded-file task; both verified native receipts, exports, cross-session isolation and cleanup. The source release gate passed for all 38 fresh-kernel notebooks, notebook depth and quality checks, research artifacts, the full Python suite (three skipped), frontend formatting, 42 frontend tests, and the production build. Detailed source-bound evidence is in [the 0.02.028 release receipt](validation/0.02.028/release.json).
+
+This is a runtime and reproducibility release. It changes no research method, data, result, manuscript, or scientific conclusion. M12 remains at 1,160/1,200 core episodes against M01 at 1,200/1,200. Zenodo was not updated because no manuscript content changed.

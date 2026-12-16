@@ -19,7 +19,7 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from reflexmesh.contracts import Observation
 from reflexmesh.runtime import EffectReceipt, Runtime, ToolSpec
@@ -45,13 +45,14 @@ DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA = {
 DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA_SHA256 = hashlib.sha256(_canonical(DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA)).hexdigest()
 
 
-def new_dynamic_exposure_recorder() -> Any:
+def new_dynamic_exposure_recorder(*, clock_ns: Callable[[], int] | None = None) -> Any:
     """Construct the optional Reflexmesh recorder for this exact source schema."""
     try:
         from reflexmesh.learning import HazardExposureRecorder
     except ImportError as error:
         raise RuntimeError("resource exposure capture requires Reflexmesh 0.1.5 or newer") from error
-    return HazardExposureRecorder(DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA_SHA256)
+    options = {"clock_ns": clock_ns} if clock_ns is not None else {}
+    return HazardExposureRecorder(DYNAMIC_RESOURCE_REVISION_SOURCE_SCHEMA_SHA256, **options)
 
 
 def _atomic_json(path: Path, value: Mapping[str, Any]) -> None:

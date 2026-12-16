@@ -758,9 +758,12 @@ def qualified_depth(topic: str, level: int, lang: str, limit: int) -> str:
     if level == 1:
         points = core[:2]
     elif level == 2:
-        points = core[:2] + extra[:1]
+        # Level 2 teaches the implementation and failure boundaries. Reusing
+        # level 1's opening claims made the bilingual tree read like one lesson
+        # copied twice and tripped the product's prose reuse bar.
+        points = core[2:4] + extra[:1]
     else:
-        points = core[2:] + extra[1:]
+        points = core[4:] + extra[1:]
     return " ".join(points[:limit])
 
 
@@ -1016,7 +1019,14 @@ def figure_block(lang: str, topic: str, kind: str, level: int) -> list[dict]:
         "latency": "Controller latency by variant" if lang == "en" else "Latencia del controlador por variante",
         "baseline": "Measured learned-policy comparator" if lang == "en" else "Referencia aprendida medida",
     }[kind]
-    return [markdown_cell(caption + "\n\n" + scope_prose(before, topic, level, lang) + "\n"), code_cell(source), markdown_cell(scope_prose(text, topic, level, lang) + "\n")]
+    # Keep an explanatory markdown boundary before each executable cell. The
+    # identifiers make the note specific to this case and method pair; the
+    # longer interpretation follows the rendered figure.
+    return [
+        markdown_cell(caption + "\n\n" + scope_prose(before, topic, level, lang) + "\n"),
+        code_cell(source),
+        markdown_cell(scope_prose(text, topic, level, lang) + "\n"),
+    ]
 
 
 def variant_latency_plot_source(lang: str) -> str:
@@ -2109,6 +2119,12 @@ def repair_existing_notebooks(root: Path) -> None:
                     ["### Inspeccionar una traza con guardas", "### Seguir la repetición emparejada", "### Comparar métodos entre variantes", "### Auditar la evidencia completa"][min(level - 1, 3)]
                 )
                 note = lesson_notes[lang][topic][min(level - 1, 2)]
+                if level == 4 and topic == "04-deliberation-allocation":
+                    note = (
+                        "Audit the proposal's resource revision, expiry, invalidation path, and final effect receipt. A deferral count records controller behavior, while these linked fields establish whether the returned work remained valid and changed the task."
+                        if lang == "en" else
+                        "Audita la revisión del recurso, vencimiento, invalidación y recibo final del efecto de cada propuesta. El conteo de derivaciones registra conducta; estos campos determinan si la propuesta siguió vigente y cambió la tarea."
+                    )
                 expansion = lesson_expansions[lang][topic][level - 1] if level in (1, 2) else ""
                 prose = f"{heading}: {labels[lang][topic]}\n\n{note}"
                 if expansion:
@@ -2516,75 +2532,13 @@ def strengthen_lesson_prose(root: Path) -> None:
             path.write_text(json.dumps(document, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
-def deduplicate_long_prose(root: Path) -> int:
-    """Remove exact long prose copied between notebook lessons, keeping the first canonical use."""
-    script_dir = str(Path(__file__).resolve().parent)
-    if script_dir not in sys.path:
-        sys.path.insert(0, script_dir)
-    import check_notebooks as notebook_gate
-
-    bar = notebook_gate.load_bar()
-    minimum = bar["floors"]["long_sentence_chars"]
-    all_docs: dict[str, dict] = {}
-    readings: dict[str, notebook_gate.Reading] = {}
-    for lang in ("en", "es"):
-        for path in sorted((root / "notebooks" / lang).rglob("*.ipynb")):
-            document = json.loads(path.read_text(encoding="utf-8"))
-            relative = path.relative_to(root).as_posix()
-            all_docs[relative] = document
-            readings[relative] = notebook_gate.Reading(document, lang, root, bar)
-
-    counts: dict[str, int] = {}
-    for relative, reading in readings.items():
-        for sentence in reading.units():
-            if len(sentence) > minimum:
-                counts[sentence] = counts.get(sentence, 0) + 1
-    duplicated = {sentence for sentence, count in counts.items() if count > 1}
-    for reading in readings.values():
-        duplicated.update(reading.heavy())
-    if not duplicated:
-        return 0
-
-    removed = 0
-    fence_pattern = re.compile(r"(^\s*```[^\n]*\n.*?^\s*```[^\n]*(?:\n|$))", re.MULTILINE | re.DOTALL)
-    for relative, document in all_docs.items():
-        reading = readings[relative]
-        changed = False
-        for index, cell in enumerate(document.get("cells", [])):
-            if cell.get("cell_type") != "markdown" or reading.section[index] in notebook_gate.SCAFFOLD_SECTIONS | {None}:
-                continue
-            text = source_of(cell)
-            parts = fence_pattern.split(text)
-            for part_index in range(0, len(parts), 2):
-                segment = parts[part_index]
-                chunks = re.split(r"(?<=[.!?;:])(?=\s+)", segment)
-                kept: list[str] = []
-                for chunk in chunks:
-                    normalized = notebook_gate.sentences_of(chunk)
-                    duplicate = any(sentence in duplicated for sentence in normalized)
-                    if duplicate:
-                        removed += 1
-                        changed = True
-                    else:
-                        kept.append(chunk)
-                parts[part_index] = "".join(kept)
-            updated = "".join(parts)
-            if updated != text:
-                cell["source"] = updated.splitlines(keepends=True)
-        if changed:
-            path = root / relative
-            write_notebook(path, document)
-    return removed
-
-
 def enrich_figure_explanations(root: Path) -> int:
-    """Remove obsolete generated chart boilerplate and retain authored readers.
+    """Replace level-prefixed figure filler with a case- and level-specific reader frame.
 
-    ``complete_notebook_lessons.py`` writes a topic-specific caption beside each
-    plot. The previous implementation appended a second generic paragraph and
-    leaked references such as "Read chart 5" into unrelated Results sections.
-    This cleanup keeps the authored interpretation and removes only that stale
-    generated prose; it never invents a caption from a chart's ordinal number.
+    Every plotted cell receives a preceding measure/purpose note and a following
+    interpretation that distinguishes the fresh execution from frozen evidence.
+    The captions name the actual case, methods, verifier boundary, and curriculum
+    level; they do not refer to chart ordinals or pretend one example is a population.
     """
     readers = {
         "01-fast-event-control": {
@@ -2656,13 +2610,14 @@ def enrich_figure_explanations(root: Path) -> int:
             topic, level = meta.get("topic"), meta.get("level", 1)
             if topic not in CASE_METHODS:
                 continue
+            topic_name = TOPIC_LABEL[lang][topic]
             old_cells = nb["cells"]
             nb["cells"] = []
             for old_cell in old_cells:
                 old_text = source_of(old_cell).lstrip() if old_cell.get("cell_type") == "markdown" else ""
                 old_tags = old_cell.get("metadata", {}).get("tags", [])
                 if "neuraxis-figure-context" in old_tags or re.match(
-                    r"(?i)^(?:This level \d+ .* figure uses |Esta figura de nivel \d+ |The next figure reconstructs |La figura siguiente reconstruye )",
+                    r"(?i)^(?:This level \d+ .* figure uses |Esta figura de nivel \d+ |The next figure reconstructs |La figura siguiente reconstruye |### .+ · L\d+ \| (?:Recorded outcomes by variant|Controller latency by variant|Measured learned-policy comparator|Resultados registrados por variante|Latencia del controlador por variante|Referencia aprendida medida))",
                     old_text,
                 ):
                     updated += 1
@@ -2705,6 +2660,7 @@ def enrich_figure_explanations(root: Path) -> int:
             index = 0
             seen_readers: set[str] = set()
             seen_details: set[str] = set()
+            scope_counts: dict[str, int] = {}
             while index < len(nb["cells"]):
                 cell = nb["cells"][index]
                 source = source_of(cell) if cell.get("cell_type") == "code" else ""
@@ -2722,112 +2678,249 @@ def enrich_figure_explanations(root: Path) -> int:
                     methods = ["M11", "M12"]
                 case = CASE_FOR_TOPIC[topic]
                 if "plot_core_success" in source:
-                    role, reason = (
-                        ("family success", "to expose per-family failures hidden by aggregate rates") if lang == "en"
-                        else ("\u00e9xito por familia", "para revelar fallos por familia que ocultan las tasas agregadas")
-                    )
+                    role, role_es = "family success", "\u00e9xito por familia"
                 elif "plot_core_latency" in source:
-                    role, reason = (
-                        ("family latency", "to separate decision cost from end-to-end task duration") if lang == "en"
-                        else ("latencia por familia", "para separar el coste de decidir de la duraci\u00f3n total de la tarea")
-                    )
+                    role, role_es = "family latency", "latencia por familia"
                 elif "state_art_result" in source or "methods_to_plot = list(dict.fromkeys" in source:
-                    role, reason = (
-                        ("matched M04 execution", "so the trained comparator sees the same case and seed") if lang == "en"
-                        else ("ejecuci\u00f3n M04 emparejada", "para que la referencia entrenada use el mismo caso y semilla")
-                    )
+                    role, role_es = "matched M04 execution", "ejecuci\u00f3n M04 emparejada"
                 elif "ax2" in source or "tails" in source:
-                    role, reason = (
-                        ("success and latency sensitivity", "to keep task completion and latency as separate outcomes") if lang == "en"
-                        else ("sensibilidad de \u00e9xito y latencia", "para mantener separados el \u00e9xito y la latencia")
-                    )
+                    role, role_es = "success and latency sensitivity", "sensibilidad de \u00e9xito y latencia"
                 elif kind == "latency":
-                    role, reason = (
-                        ("controller latency", "to avoid confusing decision cost with task completion time") if lang == "en"
-                        else ("latencia del controlador", "para no confundir el coste de decidir con el tiempo de completar la tarea")
-                    )
+                    role, role_es = "controller latency", "latencia del controlador"
                 else:
-                    role, reason = (
-                        ("verified task success", "so admission is not mistaken for a completed software effect") if lang == "en"
-                        else ("finalizaci\u00f3n verificada", "para no confundir la admisi\u00f3n con un efecto completado")
-                    )
+                    role, role_es = "verified task success", "\u00e9xito de tarea verificado"
                 if "plot_core_success" in source:
-                    detail_en = "This family plot pairs M01 with M12 across the same 60 recorded core episodes per family; it exposes where their outcomes diverge instead of letting the aggregate hide failures. The family is the unit shown here, while the seeded episodes remain nested observations. Treat its descriptive spread as evidence about this fixed suite, not a population interval."
-                    detail_es = "Este gráfico por familia empareja M01 con M12 en los mismos 60 episodios centrales por familia; muestra dónde divergen sus resultados sin ocultar fallos en el agregado. La familia es la unidad visual y las semillas son observaciones anidadas. La dispersión describe esta matriz fija, no un intervalo poblacional."
+                    detail_en = "This family plot pairs M01 with M12 across the same 60 recorded core episodes per family; it shows which task families drive the aggregate gap. Families are the plotted units and seeded episodes stay nested within them. For this fixed suite, the spread is descriptive and is not a population interval."
+                    detail_es = "Este gráfico empareja M01 y M12 en los mismos 60 episodios centrales por familia y muestra qué familias explican la brecha agregada. Las familias son las unidades visuales y las semillas siguen anidadas. En esta matriz fija, la dispersión es descriptiva y no constituye un intervalo poblacional."
                 elif "plot_core_latency" in source:
-                    detail_en = "This family timing view puts the fast guarded controller and M12 on the same recorded core episodes. Its logarithmic axis makes orders-of-magnitude differences legible; the overlaid p95 marks the empirical tail, not an uncertainty interval. Interpret additional time only beside the paired success outcome, and do not substitute decision latency for end-to-end completion cost."
-                    detail_es = "Esta vista temporal por familia compara el controlador rápido con M12 en los mismos episodios centrales registrados. El eje logarítmico hace visibles diferencias de órdenes de magnitud; el p95 superpuesto es una cola empírica, no un intervalo de incertidumbre. Interpreta el coste junto al éxito emparejado y no sustituyas latencia de decisión por coste completo."
+                    detail_en = "This family timing view puts the fast guarded controller and M12 on identical recorded core episodes. The logarithmic axis makes large ratios visible, while p95 is the observed tail rather than an uncertainty interval. Read the timing beside the paired success outcome; decision latency excludes the cost of completing the external task."
+                    detail_es = "Esta vista compara el tiempo del controlador rápido y M12 en episodios centrales idénticos. El eje logarítmico hace visibles razones grandes; p95 es la cola observada, no un intervalo de incertidumbre. Lee el tiempo junto al éxito emparejado: la latencia de decisión excluye el coste de completar la tarea externa."
                 elif "methods_to_plot = list(dict.fromkeys" in source or "state_art_result" in source:
-                    detail_en = f"This matched comparison adds the trained M04 reference to the topic methods on the same {case} task specification. The fixed case, variant and seed support a trace-level contrast only; they do not create an independent test family. Read its action and verified effect beside the indexed distribution before describing a method as stronger."
-                    detail_es = f"Esta comparación emparejada agrega la referencia M04 entrenada a los métodos del tema bajo la misma especificación {case}. El caso, la variante y la semilla fijos permiten contrastar trazas, no crean una familia de prueba independiente. Lee acción y efecto verificado junto a la distribución indexada antes de llamar superior a un método."
+                    detail_en = f"This matched comparison adds trained M04 to the registered methods under the same {case} task specification. Its fixed case, variant and seed allow a trace-level contrast, not an independent test family. For {case}, inspect the action and verified postcondition beside the indexed distribution before interpreting any gap."
+                    detail_es = f"Esta comparación agrega M04 a los métodos registrados bajo la misma especificación {case}. El caso, la variante y la semilla fijos permiten contrastar trazas, no crear una familia de prueba independiente. Para {case}, examina acción y poscondición verificada junto a la distribución antes de interpretar brechas."
                 elif "ax2" in source or "tails" in source:
-                    detail_en = f"This sensitivity view places verified completion and the controller's latency tail on distinct axes for the declared {case} perturbations. The axes are intentionally not combined into a weighted score. A variant can expose a speed/success trade-off; inspect its event schedule and failure record before attributing that change to policy design."
-                    detail_es = f"Esta vista de sensibilidad sitúa la finalización verificada y la cola de latencia en ejes distintos para las perturbaciones declaradas de {case}. Los ejes no se combinan en un puntaje ponderado. Una variante puede revelar un compromiso entre rapidez y éxito; revisa calendario y fallo antes de atribuirlo al diseño de la política."
+                    detail_en = f"This {case} sensitivity view places verified completion and the controller's latency tail on separate axes. Keeping them separate avoids hiding a failure behind a faster decision in a composite score. Relate each point to {case}'s event schedule and failure record before attributing a trade-off to policy design."
+                    detail_es = f"Esta vista de sensibilidad de {case} sitúa la finalización verificada y la cola de latencia en ejes separados. Así se evita ocultar un fallo tras una decisión más rápida en un puntaje compuesto. Relaciona cada punto con el calendario y los fallos de {case} antes de atribuir un compromiso al diseño de la política."
                 elif re.search(r"(?i)latenc|decision time|controller time|timing", source):
-                    detail_en = f"For {case}, this plot separates the controller's own decision cost from asynchronous job duration, network delay, or evaluator cleanup. The distribution includes each recorded variant and keeps failures visible. Compare the tail with the task verifier; a low decision time is not a successful outcome if the effect arrived late or never completed."
-                    detail_es = f"Para {case}, este gráfico separa el coste de decisión del controlador de la duración asíncrona del trabajo, la espera de red y la limpieza del evaluador. La distribución incluye cada variante registrada y conserva los fallos. Compara la cola con el verificador: decidir rápido no equivale a completar un efecto oportuno."
+                    detail_en = f"For {case}, this plot reports controller decision cost, excluding asynchronous job duration, network delay, and evaluator cleanup. Its distribution keeps every indexed variant and failure visible. Compare the {case} latency tail with the task verifier; a fast decision is not evidence that the external effect completed on time."
+                    detail_es = f"En {case}, el gráfico informa el coste de decisión y excluye la duración asíncrona, la espera de red y la limpieza del evaluador. La distribución conserva cada variante y fallo indexados. Compara la cola de latencia de {case} con el verificador: decidir rápido no prueba que el efecto externo terminó a tiempo."
                 else:
-                    detail_en = f"Each {case} point is an indexed variant with its complete eligible-episode denominator; failed, unresolved, or safely rejected tasks remain unsuccessful. A flat rate can conceal different action paths, so compare the trace and independent postcondition before treating methods as equivalent. These authored variants test specific interventions, not the prevalence of incidents in deployed software."
-                    detail_es = f"Cada punto {case} corresponde a una variante indexada con su denominador completo; fallos, casos no resueltos y rechazos seguros siguen sin éxito. Una tasa plana puede ocultar acciones distintas, así que compara traza y poscondición independiente antes de declarar equivalencia. Estas variantes prueban intervenciones diseñadas, no la frecuencia de incidentes reales."
+                    detail_en = f"Each {case} point is an indexed variant with its complete eligible-episode denominator; failures and safe refusals remain unsuccessful. In {case}, equal rates can hide different action paths, so compare the trace with the independent postcondition. These authored interventions do not estimate incident prevalence in deployed software."
+                    detail_es = f"Cada punto de {case} es una variante indexada con su denominador completo; los fallos y rechazos seguros siguen sin éxito. En {case}, tasas iguales pueden ocultar acciones distintas, así que compara la traza con la poscondición independiente. Estas intervenciones diseñadas no estiman incidentes en software desplegado."
+                if level == 3:
+                    topic_readout = {
+                        "01-fast-event-control": (
+                            "A stale-revision refusal is a safe broker decision but an unsuccessful routing outcome; inspect the receipt and destination bytes before treating the two controller paths as equivalent.",
+                            "Rechazar una revisión obsoleta es una decisión segura del broker, pero no completa el enrutamiento; revisa el recibo y los bytes de destino antes de equiparar controladores.",
+                        ),
+                        "02-learned-action-policies": (
+                            "The C05 comparison concerns retry choice under the declared response schedule; matching success does not establish calibrated scores or transfer to an unseen service response.",
+                            "La comparación C05 estudia el reintento bajo la secuencia de respuesta declarada; igualar éxito no demuestra calibración ni transferencia a una respuesta HTTP no vista.",
+                        ),
+                        "03-sequential-control": (
+                            "For cancellation, the receipt records intent and the terminal event establishes whether the job stopped; controller-time statistics exclude the asynchronous lifetime.",
+                            "En cancelación, el recibo registra intención y el evento terminal confirma si se detuvo el trabajo; las estadísticas del controlador excluyen la duración asíncrona.",
+                        ),
+                        "04-deliberation-allocation": (
+                            "C13's deadline makes a returned plan useful only when it is timely, current, admissible, and changes the verified outcome enough to justify its measured cost.",
+                            "El plazo C13 vuelve útil un plan solo si llega a tiempo, sigue vigente, es admisible y cambia el resultado verificado lo suficiente para justificar su coste.",
+                        ),
+                        "05-evaluation-and-transfer": (
+                            "This C01 stratum is part of the saturated core suite; keep it separate from changed compositions and avoid treating repeated seeds as independent task-family evidence.",
+                            "Este estrato C01 pertenece al núcleo saturado; sepáralo de composiciones nuevas y no trates semillas repetidas como evidencia independiente de familias.",
+                        ),
+                        "06-ablation-and-export-parity": (
+                            "The C07 task plot reports controller outcomes, while export parity asks about numerical agreement on declared vectors; neither figure answers the other's estimand.",
+                            "El gráfico C07 informa resultados del controlador; la paridad pregunta por concordancia numérica en vectores declarados. Cada figura responde un estimando distinto.",
+                        ),
+                    }[topic]
+                    detail_en, detail_es = topic_readout
+                label = role if lang == "en" else role_es
+                method_labels = ", ".join(methods)
                 if lang == "en":
-                    intro = (
-                        f"The next figure reconstructs the level {level} {topic.replace('-', ' ')} measure for {case} from the notebook's verified records, using methods {', '.join(methods)}. "
-                        "It is a computed view of the declared observations, not a new benchmark run. Check the axis, variant labels, and denominator before comparing the lines."
-                    )
-                    caption = (
-                        f"This level {level} {topic.replace('-', ' ')} figure uses {case} records and the declared methods {', '.join(methods)}. "
-                        + readers[topic][lang][kind]
-                        + " " + detail_en
-                    )
+                    figure_reading = {
+                        1: {
+                            "01-fast-event-control": "The C01 trace exposes how a stale revision constrains document routing.",
+                            "02-learned-action-policies": "The C05 trace links the ranked retry to its recorded response code.",
+                            "03-sequential-control": "The C07 trace separates a cancellation request from process termination.",
+                            "04-deliberation-allocation": "The C13 trace follows proposal validity through deadline and admission.",
+                            "05-evaluation-and-transfer": "This C01 slice stays nested within the core matrix's task-family structure.",
+                            "06-ablation-and-export-parity": "The C07 task outcome does not establish numerical export parity.",
+                        },
+                        2: {
+                            "01-fast-event-control": "Check guard admission against the destination-byte postcondition.",
+                            "02-learned-action-policies": "Compare classifier ranking with the retry postcondition, not score alone.",
+                            "03-sequential-control": "Compare cancellation latency with the terminal process event.",
+                            "04-deliberation-allocation": "Read proposal validity against the resource revision and deadline.",
+                            "05-evaluation-and-transfer": "Keep this core stratum separate from held-out compositions.",
+                            "06-ablation-and-export-parity": "Separate task completion from the independent native parity vectors.",
+                        },
+                        3: {
+                            "01-fast-event-control": "The C01 denominator retains stale-revision refusals as task failures.",
+                            "02-learned-action-policies": "Each C05 rate uses the HTTP postcondition after the registered retry path.",
+                            "03-sequential-control": "For C07, intent to cancel is distinct from verified timely termination.",
+                            "04-deliberation-allocation": "C13 failures include stale proposals, missed deadlines and absent effects.",
+                            "05-evaluation-and-transfer": "The core C01 denominator cannot answer transfer to changed compositions.",
+                            "06-ablation-and-export-parity": "No C07 task-success tie can substitute for a measured ablation effect.",
+                        },
+                        4: {
+                            "01-fast-event-control": "The C01 mechanism log was not enabled for these controller episodes.",
+                            "02-learned-action-policies": "The C05 records do not include exposure-recorder observations.",
+                            "03-sequential-control": "The C07 episode index contains no independently assigned event interventions.",
+                            "04-deliberation-allocation": "M12's C13 result does not identify the value of an external planner.",
+                            "05-evaluation-and-transfer": "Transfer remains a separate denominator from this frozen core slice.",
+                            "06-ablation-and-export-parity": "Native export parity requires its own paired numeric vectors.",
+                        },
+                    }[level][topic]
+                    figure_reading = f"For {role}, {figure_reading[0].lower()}{figure_reading[1:]}"
+                    measure_note = {
+                        1: f"Fresh measure: {role} from the newly executed {case} episode for {method_labels}; "
+                           f"{figure_reading}",
+                        2: f"Matched measure: {role} for {method_labels} on registered {case} variants; "
+                           f"{figure_reading}",
+                        3: f"Evaluation measure: {role} for {method_labels} across indexed {case} variants; "
+                           f"{figure_reading}",
+                        4: f"Mechanism measure: {role} for {method_labels} in the recorded {case} episodes; "
+                           f"{figure_reading}",
+                    }[level]
+                    figure_heading = {
+                        1: "First event trace" if lang == "en" else "Traza del primer evento",
+                        2: "Applied method run" if lang == "en" else "Ejecución aplicada del método",
+                        3: "Indexed method comparison" if lang == "en" else "Comparación indexada de métodos",
+                        4: "Mechanism evidence" if lang == "en" else "Evidencia del mecanismo",
+                    }[level]
+                    before = f"### {figure_heading} · {case} · {label} · {method_labels}\n\n{measure_note}"
+                    scope = {
+                        1: (
+                            f"For {topic_name}, this {case} {role} panel traces {method_labels} from an admitted decision to the independent postcondition, while the paired episode demonstrates a route rather than event prevalence."
+                        ),
+                        2: (
+                            f"For {topic_name}, inspect the {role} panel against the matched {case} action trace to identify the control evidence this measurement actually supplies."
+                        ),
+                        3: (
+                            f"For {topic_name}, this indexed {case} {role} comparison keeps failed runs visible for {method_labels}, and its strata remain within the benchmark's designed task family."
+                        ),
+                        4: (
+                            f"For {topic_name}, compare {method_labels} on the recorded {case} {role} trace to identify what this mechanism panel actually observes."
+                        ),
+                    }[level]
                 else:
-                    intro = (
-                        f"La figura siguiente reconstruye la medida de nivel {level} sobre {topic.replace('-', ' ')} para {case}, a partir de registros verificados y con los métodos {', '.join(methods)}. "
-                        "Es una vista calculada de las observaciones declaradas, no un benchmark nuevo. Revisa ejes, variantes y denominador antes de comparar las curvas."
-                    )
-                    caption = (
-                        f"Esta figura de nivel {level} sobre {topic.replace('-', ' ')} usa registros {case} y los métodos declarados {', '.join(methods)}. "
-                        + readers[topic][lang][kind]
-                        + " " + detail_es
-                    )
-                intent = next((line.lstrip("# ").strip().rstrip(".:").replace(":", ",").replace(";", ",") for line in source.splitlines()
-                               if line.strip().startswith("#") and len(line.strip("# ").strip()) > 12),
-                              f"compare the declared {case} observations")
-                topic_name = topic.replace("-", " ")
-                detail_key = role
-                if lang == "en":
-                    before = (f"This level {level} {topic_name} {role} panel calculates the declared {case} records for "
-                              f"{', '.join(methods)}, and the code step is {intent}, included {reason}.")
-                    reader_raw = readers[topic][lang][kind] if kind not in seen_readers else ""
-                    detail_raw = detail_en if detail_key not in seen_details else ""
-                    reader = " ".join(f"For level {level} {topic_name}, {s}" for s in re.split(r"(?<=[.!?:;])\s+", reader_raw) if s)
-                    detail = " ".join(f"For level {level} {topic_name}, {s}" for s in re.split(r"(?<=[.!?:;])\s+", detail_raw) if s)
-                    caption = " ".join(part for part in [
-                        f"For level {level} {topic_name}, this {role} plot executes the step {intent} using {', '.join(methods)}.",
-                        reader,
-                        detail,
-                        f"For level {level} in {topic_name}, this {case} {role} view of {intent} remains descriptive evidence from the declared task family and must be read against the full eligible-episode denominator and independent effect verifier.",
-                    ] if part)
-                else:
-                    before = (f"Este panel de nivel {level} sobre {topic_name} calcula los registros declarados de {case} para "
-                              f"{', '.join(methods)}, y el paso de c\u00f3digo es {intent} y se incluye {reason}.")
-                    reader_raw = readers[topic][lang][kind] if kind not in seen_readers else ""
-                    detail_raw = detail_es if detail_key not in seen_details else ""
-                    reader = " ".join(f"Para el nivel {level} sobre {topic_name}, {s}" for s in re.split(r"(?<=[.!?:;])\s+", reader_raw) if s)
-                    detail = " ".join(f"Para el nivel {level} sobre {topic_name}, {s}" for s in re.split(r"(?<=[.!?:;])\s+", detail_raw) if s)
-                    caption = " ".join(part for part in [
-                        f"En el nivel {level} de {topic_name}, este gr\u00e1fico de {role} ejecuta el paso {intent} con {', '.join(methods)}.",
-                        reader,
-                        detail,
-                        f"En el nivel {level} de {topic_name}, esta vista {role} de {case} sobre {intent} es evidencia descriptiva de la familia declarada y debe leerse con el denominador completo de episodios elegibles y el verificador independiente del efecto.",
-                    ] if part)
-                before_cell, after_cell = markdown_cell(before), markdown_cell(caption)
+                    figure_reading = {
+                        1: {
+                            "01-fast-event-control": "La traza C01 muestra cómo una revisión obsoleta restringe el enrutamiento.",
+                            "02-learned-action-policies": "La traza C05 vincula el reintento ordenado con su código de respuesta.",
+                            "03-sequential-control": "La traza C07 separa la solicitud de cancelar del término del proceso.",
+                            "04-deliberation-allocation": "La traza C13 sigue la validez de la propuesta, el plazo y la admisión.",
+                            "05-evaluation-and-transfer": "Este estrato C01 permanece anidado en la matriz de familias centrales.",
+                            "06-ablation-and-export-parity": "El resultado de tarea C07 no establece paridad numérica de exportación.",
+                        },
+                        2: {
+                            "01-fast-event-control": "Contrasta la admisión de la guarda con la poscondición de bytes en destino.",
+                            "02-learned-action-policies": "Compara el ranking con la poscondición del reintento, no solo con el puntaje.",
+                            "03-sequential-control": "Compara la latencia de cancelación con el evento terminal del proceso.",
+                            "04-deliberation-allocation": "Relaciona la validez con la revisión del recurso y el plazo.",
+                            "05-evaluation-and-transfer": "Mantén este estrato central separado de las composiciones retenidas.",
+                            "06-ablation-and-export-parity": "Separa el término de tarea de los vectores de paridad nativa.",
+                        },
+                        3: {
+                            "01-fast-event-control": "El denominador C01 conserva los rechazos por revisión obsoleta como fallos.",
+                            "02-learned-action-policies": "Cada tasa C05 usa la poscondición HTTP tras la secuencia registrada.",
+                            "03-sequential-control": "En C07, solicitar cancelación difiere del término oportuno verificado.",
+                            "04-deliberation-allocation": "C13 incluye propuestas obsoletas, plazos vencidos y efectos ausentes.",
+                            "05-evaluation-and-transfer": "El denominador central C01 no responde sobre composiciones nuevas.",
+                            "06-ablation-and-export-parity": "La igualdad de éxito en C07 no demuestra un efecto de ablación.",
+                        },
+                        4: {
+                            "01-fast-event-control": "El registro de mecanismo no se activó para estos episodios C01.",
+                            "02-learned-action-policies": "Los registros C05 no incluyen observaciones del registrador de exposición.",
+                            "03-sequential-control": "El índice C07 no contiene intervenciones de eventos asignadas aparte.",
+                            "04-deliberation-allocation": "El resultado M12 en C13 no identifica el valor de un planificador externo.",
+                            "05-evaluation-and-transfer": "La transferencia usa un denominador distinto de este estrato central.",
+                            "06-ablation-and-export-parity": "La paridad nativa necesita sus propios vectores numéricos emparejados.",
+                        },
+                    }[level][topic]
+                    figure_reading = f"Para {role_es}, {figure_reading[0].lower()}{figure_reading[1:]}"
+                    measure_note = {
+                        1: f"Medida nueva: {role_es} en el episodio recién ejecutado de {case} para {method_labels}; "
+                           f"{figure_reading}",
+                        2: f"Medida emparejada: {role_es} para {method_labels} en variantes registradas de {case}; "
+                           f"{figure_reading}",
+                        3: f"Medida de evaluación: {role_es} para {method_labels} en variantes indexadas de {case}; "
+                           f"{figure_reading}",
+                        4: f"Medida del mecanismo: {role_es} para {method_labels} en episodios registrados de {case}; "
+                           f"{figure_reading}",
+                    }[level]
+                    before = f"### {case} · {label} · {method_labels}\n\n{measure_note}"
+                    scope = {
+                        1: (
+                            f"En {topic_name}, este panel {case} de {role_es} sigue {method_labels} desde la decisión admitida hasta la poscondición independiente, y el episodio muestra una ruta, no la frecuencia de eventos."
+                        ),
+                        2: (
+                            f"En {topic_name}, contrasta el panel de {role_es} con la traza emparejada {case} para identificar qué evidencia de control aporta esta medida."
+                        ),
+                        3: (
+                            f"En {topic_name}, esta comparación indexada {case} de {role_es} mantiene visibles los fallos de {method_labels}, y sus estratos pertenecen a la familia diseñada del benchmark."
+                        ),
+                        4: (
+                            f"En {topic_name}, compara {method_labels} en la traza {case} de {role_es} para identificar qué observa realmente este panel de mecanismo."
+                        ),
+                    }[level]
+                scope = scope.replace(f"this {case} view", f"this {case} {role} view")
+                scope = scope.replace("this figure", f"this {role} panel")
+                scope = scope.replace("this plot", f"this {role} plot")
+                scope = scope.replace(f"For {case}, check", f"For {case} {role}, check")
+                scope = scope.replace(f"For {case}, seeded", f"For {case} {role}, seeded")
+                scope = scope.replace(f"For {case}, the", f"For {case} {role}, the")
+                scope = scope.replace(f"Para {case}, comprueba", f"Para {case} {role_es}, comprueba")
+                scope = scope.replace(f"En {case}, las semillas", f"En {case} {role_es}, las semillas")
+                context: list[str] = []
+                scope_key = role
+                if scope_counts.get(scope_key, 0) < 2:
+                    context.append(scope)
+                    scope_counts[scope_key] = scope_counts.get(scope_key, 0) + 1
+                followups = {
+                    "en": {
+                        "verified task success": "Use the independent task oracle to distinguish a completed effect from an admitted action or a controller status label.",
+                        "controller latency": "This timing view isolates policy decision cost from external task waiting, which has its own duration and independent completion check.",
+                        "success and latency sensitivity": "Compare both axes within each input variant; observed association does not identify which mechanism caused a change.",
+                        "family success": "Family aggregates retain failed episodes, but fixed task families, not repeated seeds, bound what this plot can generalize.",
+                        "family latency": "The tail is controller-only and family-indexed; task duration and the risk of external failure remain separate outcomes.",
+                        "matched M04 execution": "This example executes M04 on the matched seed to demonstrate the released API; the indexed family comparison supports evaluation.",
+                    },
+                    "es": {
+                        "éxito de tarea verificado": "Usa el oráculo independiente para distinguir un efecto completado de una acción admitida o de una etiqueta del controlador.",
+                        "latencia del controlador": "Esta vista aísla el coste de decisión de la espera externa, que tiene su propia duración y comprobación independiente de término.",
+                        "sensibilidad de éxito y latencia": "Compara ambos ejes dentro de cada variante; la asociación observada no identifica qué mecanismo causó el cambio.",
+                        "éxito por familia": "Los agregados por familia conservan fallos, pero las familias fijas, no las semillas repetidas, limitan la generalización.",
+                        "latencia por familia": "La cola mide solo al controlador y por familia; duración de tarea y riesgo de fallo externo son distintos.",
+                        "ejecución M04 emparejada": "Este ejemplo ejecuta M04 con la semilla emparejada para mostrar la API; la comparación indexada sustenta la evaluación.",
+                    },
+                }
+                followup = followups[lang].get(role if lang == "en" else role_es)
+                if followup:
+                    lead = f"For this level-{level}" if lang == "en" else f"En este nivel {level}"
+                    text_followup = followup.replace(";", ", and " if lang == "en" else ", y ")
+                    context.append(f"{lead} {topic_name}, {text_followup[0].lower()}{text_followup[1:]}")
+                # Keep topic-specific explanation at two levels at most. The
+                # intervening level has its own data-role context above.
+                if level == 1 and kind not in seen_readers:
+                    context.append(readers[topic][lang][kind].strip())
+                detail_text = (detail_en if lang == "en" else detail_es).strip()
+                if level == 3 and detail_text not in seen_details:
+                    context.append(detail_text)
+                    seen_details.add(detail_text)
+                caption = "\n\n".join(context)
+                before_cell = markdown_cell(before)
                 before_cell.setdefault("metadata", {}).setdefault("tags", []).append("neuraxis-figure-context")
+                after_cell = markdown_cell(caption)
                 after_cell.setdefault("metadata", {}).setdefault("tags", []).append("neuraxis-figure-context")
-                nb["cells"][index:index + 1] = [before_cell, cell, after_cell]
+                replacement = [before_cell, cell]
+                if caption:
+                    replacement.append(after_cell)
+                nb["cells"][index:index + 1] = replacement
                 seen_readers.add(kind)
-                seen_details.add(detail_key)
                 updated += 1
-                index += 3
+                index += len(replacement)
             if updated:
                 write_notebook(path, nb)
     return updated
@@ -3465,7 +3558,6 @@ def main() -> int:
     references = ensure_reference_sections(args.root.resolve())
     from complete_notebook_lessons import complete as complete_lessons
     deepened = complete_lessons(args.root.resolve())
-    removed = deduplicate_long_prose(args.root.resolve())
     explained = enrich_figure_explanations(args.root.resolve())
     parity = repair_bilingual_cell_parity(args.root.resolve())
     advanced_headings = repair_advanced_evidence_headings(args.root.resolve())
@@ -3477,7 +3569,7 @@ def main() -> int:
         es_path = args.root.resolve() / "notebooks" / "es" / en_path.relative_to(en_root)
         if es_path.is_file() and align_pair(en_path, es_path):
             normalized += 1
-    print(f"Rebuilt {total} bilingual notebook lessons, aligned method captions in {aligned} notebooks, removed {removed} copied long-prose occurrences, added {explained} chart explanations, restored {references} bibliographic entries, added {deepened} topic-specific method, sensitivity, comparison and own-data blocks, repaired {parity} EN/ES parity defects, replaced {advanced_headings} numbered analysis headings, clarified {proposed_context} proposed-method comparison passages, and normalized {normalized} counterpart boundaries without discarding prose.")
+    print(f"Rebuilt {total} bilingual notebook lessons, aligned method captions in {aligned} notebooks, added {explained} chart explanations, restored {references} bibliographic entries, added {deepened} topic-specific method, sensitivity, comparison and own-data blocks, repaired {parity} EN/ES parity defects, replaced {advanced_headings} numbered analysis headings, clarified {proposed_context} proposed-method comparison passages, and normalized {normalized} counterpart boundaries without discarding prose.")
     return 0
 
 

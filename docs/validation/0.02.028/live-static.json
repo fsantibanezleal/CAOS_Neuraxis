@@ -1,0 +1,150 @@
+{
+  "schema": "neuraxis.live-static-verification/v1",
+  "base": "https://neuraxis.ml.fasl-work.com",
+  "commit": "0f80c4edf67cf644e58efb6aeb28bc3a9eb43cb0",
+  "version": "0.02.028",
+  "manifest_files": 16072,
+  "verified_files": [
+    {
+      "path": "assets/Benchmark-167J-YP6.js",
+      "bytes": 134092,
+      "sha256": "28c6f6f844163e6e20e2ac2c3a659999caad139e190d41b8e11d48f5d8115e03"
+    },
+    {
+      "path": "assets/Instruments-Dd4W5BQ2.js",
+      "bytes": 17847,
+      "sha256": "2c9e665855ac077eb8f9c9f14262e491c373a717537852d0434e07c1ecd46220"
+    },
+    {
+      "path": "assets/OperationsWorkbench-D6HLIcKx.js",
+      "bytes": 48621,
+      "sha256": "86e5648054e5711692d7384239f49609909d661820fecc7dc56692352607f218"
+    },
+    {
+      "path": "assets/OverflowTabs-Cs3pH5xX.js",
+      "bytes": 295,
+      "sha256": "869c4c623442aed5578c492f14aeebf93bec84e36a3c132ed6761d276aeb1185"
+    },
+    {
+      "path": "assets/Science-CuAbKw3p.js",
+      "bytes": 35623,
+      "sha256": "6d0201415ae5bc5785bae77350b57b9d8a2c57489672bcf63237fab61833858f"
+    },
+    {
+      "path": "assets/Story-C2zGZeeG.css",
+      "bytes": 5595,
+      "sha256": "e5b9af0d6866cf50b5852ba69fabd284ccc0b7181441b0d1f40e62432c58f21f"
+    },
+    {
+      "path": "assets/Story-rWDemnTG.js",
+      "bytes": 75706,
+      "sha256": "d49e0b9b7334ddd7d3cae0d9825dc0ef9bb5461d0520905c1872721c97163c2d"
+    },
+    {
+      "path": "assets/Workbench-zMQujXqs.js",
+      "bytes": 59576,
+      "sha256": "51c88d7f4b6f37d9c2944b2fbef015eb2c98104dec77e9dccf98691305a7f599"
+    },
+    {
+      "path": "assets/download-CtPNvHEx.js",
+      "bytes": 262,
+      "sha256": "993ae633e5844d87f2b637999e9bfa33adc2c0e8f8f025a01a8a1e18ab23bb0f"
+    },
+    {
+      "path": "assets/index-BzxJFlda.css",
+      "bytes": 131993,
+      "sha256": "7a04bbf028cfe8b4a921a2dbb60d1e5ce8ce87a14fcc3566dfb2a1b77fcef370"
+    },
+    {
+      "path": "assets/index-DrWq04IN.js",
+      "bytes": 455625,
+      "sha256": "241c6ef6d36d98f0ec15008509917b000de86c565793199d26b8c85a993c8b40"
+    },
+    {
+      "path": "assets/math-vendor-C9MZ97KR.js",
+      "bytes": 258929,
+      "sha256": "d61cbd0989220e1ff6bb6882c70c1dae633b1792171f0a90bf0ca25708057c9b"
+    },
+    {
+      "path": "assets/math-vendor-Ngnvt50Q.css",
+      "bytes": 29802,
+      "sha256": "2ab43f498730e9f089e34df080a854c8220fc8c321716717ac3298a69fe32407"
+    },
+    {
+      "path": "assets/operations-CV2yzQuv.js",
+      "bytes": 4246,
+      "sha256": "61cd3225f519a0a5c8fcdd204609fc70ac89f065fdef084bc09bc9930dfceb2e"
+    },
+    {
+      "path": "assets/react-vendor-CtpAMdF1.js",
+      "bytes": 189518,
+      "sha256": "61d7b0ec2c276ac342946e3e804244163951138e90736055d95432aebe614c6c"
+    },
+    {
+      "path": "assets/rolldown-runtime-XKyaHtl9.js",
+      "bytes": 726,
+      "sha256": "548d1dbf321e7d2ae804fcc158b588706a7c52f8ca175de1490c6ccb4dbe55b7"
+    },
+    {
+      "path": "assets/session-CMlO3bai.js",
+      "bytes": 294,
+      "sha256": "2661178e5a933e32b5ef0634194e7b37d95b9811e01ee58fab53dbccd480fcfc"
+    },
+    {
+      "path": "data/index.json",
+      "bytes": 5092316,
+      "sha256": "1024a451fdc1f1aebc4e8d8d66e6bf1aca119f26ae058d3de9b84ff312d8d7a6"
+    },
+    {
+      "path": "data/semantic-routing-study/analysis.json",
+      "bytes": 9953,
+      "sha256": "2caa9039f64ba57e41d453b826eef3b9d30f8b02bde706a477da833f42b69d86"
+    },
+    {
+      "path": "data/semantic-transfer/index.json",
+      "bytes": 685281,
+      "sha256": "05a57e6e4709c0c2e2226ba804e8c8f2fc233580e912e777d578cbc2ea2a44d8"
+    },
+    {
+      "path": "index.html",
+      "bytes": 1101,
+      "sha256": "3cff01ed217910a839ea97e4f8f6a686cde1a4deb1649a41c7ea341727ba08c9"
+    },
+    {
+      "path": "operations/index.json",
+      "bytes": 19404,
+      "sha256": "ad322e1b792c0559a53847419537a94196be3ba35892f2ebff67a93970572fbb"
+    }
+  ],
+  "direct_routes": [
+    "/introduction",
+    "/methodology",
+    "/implementation",
+    "/experiments",
+    "/benchmark"
+  ],
+  "canonical_coverage": {
+    "episodes": 14400,
+    "cells": 1440,
+    "methods": 12,
+    "cases": 20,
+    "minimum_seeds": 10
+  },
+  "semantic_coverage": {
+    "episodes": 1536,
+    "methods": 12,
+    "families": 8,
+    "seed_variable_cells": 35
+  },
+  "routing_coverage": {
+    "paired_environments": 128,
+    "held_out": 32,
+    "held_out_incremental_positives": 10,
+    "learned_delegations": 0
+  },
+  "operation_coverage": {
+    "runs": 36,
+    "coverage": "3 tasks x 4 fault conditions x 3 seeds",
+    "verified": true
+  }
+}

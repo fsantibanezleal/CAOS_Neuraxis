@@ -433,6 +433,34 @@ Las cuatro ablaciones actuales coinciden exactamente con el éxito de M12 y la c
 }
 
 
+LEVEL3_READOUT = {
+    "01-fast-event-control": {
+        "en": "Read the M01–M02 comparison as a contrast between two inspectable rule organizations under one action contract. A tie in completion does not establish the same guard path: one policy may refuse a stale revision while another succeeds only when the expected event ordering holds. The useful unit for diagnosis is the variant and its trace, with the independent destination check kept beside broker admission. Because the suite supplies designed perturbations, it cannot estimate how often these conditions occur in deployed file workflows. Report the exact variant-level difference and leave prevalence claims open.",
+        "es": "Lee la comparación M01–M02 como contraste entre dos organizaciones de reglas bajo el mismo contrato de acciones. Empatar en finalización no demuestra la misma ruta de guardas: una política puede rechazar una revisión obsoleta y otra funcionar solo con el orden de eventos esperado. La unidad diagnóstica es la variante y su traza, junto a la comprobación independiente del destino y la admisión del broker. Como la suite usa perturbaciones diseñadas, no estima su frecuencia en flujos de archivos desplegados. Informa la diferencia por variante y deja abierta la prevalencia.",
+    },
+    "02-learned-action-policies": {
+        "en": "The matched M03–M04 outcomes compare two fitted scoring functions on the same declared C05 conditions. Successful completion is only the final task predicate; it does not show that logits are calibrated, that feature contributions are causal, or that the ranking transfers to an unobserved response sequence. Inspect the admissible set and chosen retry before attributing an outcome to model quality. If the frozen variants do not separate the methods, report that the comparison is inconclusive about preference learning rather than inferring equivalence from a small, fixed suite.",
+        "es": "Los resultados emparejados M03–M04 comparan dos puntuadores ajustados bajo las mismas condiciones C05. La finalización es solo el predicado final de tarea; no demuestra calibración de logits, causalidad de las características ni transferencia a una secuencia de respuesta no observada. Inspecciona las acciones admisibles y el reintento antes de atribuir un resultado a la calidad del modelo. Si las variantes congeladas no separan métodos, informa que la comparación no resuelve el aprendizaje de preferencias; no infieras equivalencia desde una suite pequeña y fija.",
+    },
+    "03-sequential-control": {
+        "en": "For M05 and M07, the critical comparison is the ordering of observation, cancel request, process termination and the deadline check. Controller latency covers decision computation, whereas the job may continue after that decision; the two clocks answer different operational questions. Inspect failures at the event boundary to distinguish a late command from a command that was admitted but ignored by the environment. C07 intentionally stresses cancellation races, so its failures identify a boundary in this task family and do not establish performance for arbitrary jobs or remote side effects.",
+        "es": "Para M05 y M07, la comparación crítica sigue el orden de observación, solicitud de cancelación, término del proceso y comprobación del plazo. La latencia del controlador mide el cálculo de decisión, mientras el trabajo puede continuar después; ambos relojes responden preguntas distintas. Inspecciona los fallos en el límite del evento para distinguir un comando tardío de uno admitido que el entorno no ejecutó. C07 estresa deliberadamente carreras de cancelación; sus fallos identifican un límite de esta familia, no el rendimiento en trabajos arbitrarios o efectos remotos.",
+    },
+    "04-deliberation-allocation": {
+        "en": "Compare M10 and M12 by pairing each fast-path state with the proposal that followed it, then charge planner delay and rejected or unused work to the delegated path. A request count alone is not a benefit measure. The decisive evidence is whether a timely, current, admissible proposal changes the independent postcondition enough to repay its cost. The recorded gate had little positive training evidence and selected no handoffs, so these traces do not demonstrate learned allocation. Treat the plot as a diagnosis of the current protocol and keep live-model utility as an untested question.",
+        "es": "Compara M10 y M12 emparejando cada estado de vía rápida con la propuesta posterior, y carga demora y trabajo rechazado o no utilizado a la vía delegada. Contar solicitudes no mide beneficio. La evidencia decisiva es si una propuesta oportuna, vigente y admisible cambia la poscondición independiente lo suficiente para compensar su coste. La compuerta registrada tuvo poca evidencia positiva de entrenamiento y no eligió derivaciones; estas trazas no demuestran asignación aprendida. Interpreta el gráfico como diagnóstico del protocolo actual y deja la utilidad de un modelo activo como pregunta no probada.",
+    },
+    "05-evaluation-and-transfer": {
+        "en": "Use M01 and M04 here as an anchor for reading the core stratum, not as a substitute for the transfer experiment. The repeated seed records share task templates, so the number of traces is larger than the amount of independent composition evidence. Preserve the per-variant denominator and compare it with the separately indexed held-out lane. A rate difference inside C01 can motivate a transfer hypothesis, but only changed compositions can test whether a familiar operation sequence still supports the same action ranking and postcondition.",
+        "es": "Usa M01 y M04 como referencia para leer el estrato central, no como sustituto del experimento de transferencia. Las semillas repetidas comparten plantillas de tarea, por lo que hay más trazas que evidencia independiente de composiciones. Conserva el denominador por variante y compáralo con el carril retenido e indexado por separado. Una diferencia en C01 puede motivar una hipótesis de transferencia, pero solo composiciones distintas prueban si una secuencia familiar mantiene el mismo orden de acciones y poscondición.",
+    },
+    "06-ablation-and-export-parity": {
+        "en": "M11–M12 outcome plots and native-export vectors answer different questions. The ablation contrast asks whether removing a component changes verified task behavior under matched cases; the numerical vectors ask whether the exported implementation approximates its reference within a declared tolerance. Equal outcomes show no measured marginal success contribution in these conditions, not universal uselessness. Small score error on tested vectors does not establish calibration or safe action choice near untested boundaries. Read the relevant receipt for each claim and do not combine these evidence lanes into a single superiority result.",
+        "es": "Los gráficos de resultados M11–M12 y los vectores de exportación nativa responden preguntas distintas. La ablación pregunta si quitar un componente cambia la conducta verificada en casos emparejados; los vectores miden si la implementación exportada aproxima la referencia dentro de una tolerancia declarada. Resultados iguales no muestran contribución marginal al éxito en estas condiciones, no inutilidad universal. Un error pequeño en vectores probados no demuestra calibración ni elección segura cerca de límites no evaluados. Consulta el recibo de cada afirmación y no mezcles carriles en una sola conclusión de superioridad.",
+    },
+}
+
+
 def _source(cell: dict) -> str:
     value = cell.get("source", "")
     return "".join(value) if isinstance(value, list) else value
@@ -809,6 +837,10 @@ def complete(root: Path) -> int:
                     "02-the-method-in-practice.ipynb" if level == 2 else "03-prior-methods-comparison.ipynb"
                 )
                 notebook = json.loads(path.read_text(encoding="utf-8"))
+                notebook["cells"] = [
+                    cell for cell in notebook.get("cells", [])
+                    if "neuraxis-sensitivity-context" not in cell.get("metadata", {}).get("tags", [])
+                ]
                 marker = (
                     "### Deriving the guarded choice" if topic.startswith("01-") and language == "en" else
                     "### Derivación de la elección con guardas" if topic.startswith("01-") else
@@ -849,6 +881,11 @@ def complete(root: Path) -> int:
                             check = check[:start] + "$$\n" + check[start + 1:end] + "\n$$" + check[end + 1:]
                         appendix = parts[0].rstrip() + "\n\n" + check + "\n\n### " + parts[1]
                     text += "\n\n" + appendix + "\n"
+                    text += (
+                        "\n\n### Interpreting the matched evidence\n\n"
+                        if language == "en" else
+                        "\n\n### Interpretar la evidencia emparejada\n\n"
+                    ) + LEVEL3_READOUT[topic][language] + "\n"
                 elif topic == "05-evaluation-and-transfer" and language == "en":
                     text += r"""
 
@@ -882,6 +919,15 @@ Para evaluación emparejada, conserva estratos por familia y define el oráculo 
                 )
                 notebook = json.loads(path.read_text(encoding="utf-8"))
                 code_marker = "# Input-perturbation sensitivity: verified completion versus latency tail."
+                kept_plot = False
+                deduplicated_cells = []
+                for cell in notebook["cells"]:
+                    if cell.get("cell_type") == "code" and code_marker in _source(cell):
+                        if kept_plot:
+                            continue
+                        kept_plot = True
+                    deduplicated_cells.append(cell)
+                notebook["cells"] = deduplicated_cells
                 existing_plot = next((i for i,c in enumerate(notebook["cells"]) if c.get("cell_type") == "code" and code_marker in _source(c)), None)
                 ids = {
                     "01-fast-event-control": ["M01", "M02"],
@@ -893,6 +939,13 @@ Para evaluación emparejada, conserva estratos por familia y define el oráculo 
                 }[topic]
                 case_id = {"01-fast-event-control": "C01", "02-learned-action-policies": "C05", "03-sequential-control": "C07", "04-deliberation-allocation": "C13", "05-evaluation-and-transfer": "C01", "06-ablation-and-export-parity": "C07"}[topic]
                 heading = "### Sensitivity to input perturbations" if language == "en" else "### Sensibilidad a perturbaciones de entrada"
+                notebook["cells"] = [
+                    cell for cell in notebook["cells"]
+                    if not (
+                        cell.get("cell_type") == "markdown"
+                        and _source(cell).lstrip().startswith(heading)
+                    )
+                ]
                 explanations = {
                     "01-fast-event-control": ("For C01, a changed revision or delayed event is the perturbation; the paired success and decision-tail axes expose whether a fast rule remains safe as the observation becomes less current.", "En C01, el cambio de revisión o el evento retrasado es la perturbación; los ejes de éxito y cola muestran si la regla rápida conserva seguridad cuando la observación pierde vigencia."),
                     "02-learned-action-policies": ("For C05, the perturbation changes the retry context while the learned scorer and admissibility mask remain fixed; a score shift is not a verified HTTP effect.", "En C05, la perturbación cambia el contexto del reintento mientras el puntuador y la máscara quedan fijos; un cambio de puntaje no es un efecto HTTP verificado."),
@@ -901,8 +954,17 @@ Para evaluación emparejada, conserva estratos por familia y define el oráculo 
                     "05-evaluation-and-transfer": ("For C01, each variant is a separate stratum, not an independent population sample; the panel keeps denominators visible while exposing whether latency changes with the input condition.", "En C01, cada variante es un estrato separado, no una muestra poblacional independiente; el panel conserva denominadores y muestra cambios de latencia."),
                     "06-ablation-and-export-parity": ("For C07, the trace-level outcome plot is a task stress view, while native numeric parity remains a separate test over its declared input domain.", "En C07, el gráfico de resultados es una vista de estrés de tarea; la paridad numérica nativa sigue siendo una prueba separada de su dominio declarado."),
                 }
-                explanation = explanations[topic][0 if language == "en" else 1]
-                md = {"cell_type": "markdown", "metadata": {}, "source": (heading + "\n\n" + explanation).splitlines(keepends=True)}
+                if level == 2:
+                    explanation = explanations[topic][0 if language == "en" else 1]
+                elif language == "en":
+                    explanation = (
+                        f"In the level-3 {case_id} comparison, contrast {ids[0]} with {ids[1]} across indexed variants, preserving the complete denominator and treating repeated seeds as nested runs rather than new task families."
+                    )
+                else:
+                    explanation = (
+                        f"En la comparación de nivel 3 de {case_id}, contrasta {ids[0]} con {ids[1]} en las variantes indexadas, conserva el denominador e interpreta las semillas repetidas como ejecuciones anidadas y no como familias nuevas."
+                    )
+                md = {"cell_type": "markdown", "metadata": {"tags": ["neuraxis-sensitivity-context"]}, "source": (heading + "\n\n" + explanation).splitlines(keepends=True)}
                 code = f'''{code_marker}\nimport numpy as np\nidx = json.loads((ROOT / "data/derived/index.json").read_text(encoding="utf-8"))\nmethod_ids = {ids!r}\ncase_id = {case_id!r}\nvariants = sorted({{r["variant"] for r in idx["episodes"] if r["case_id"] == case_id}})\nfig, ax = plt.subplots(figsize=(9, 4.2), constrained_layout=True)\nax2 = ax.twinx()\nfor offset, method_id in enumerate(method_ids):\n    rates, tails = [], []\n    for variant in variants:\n        target = (case_id, method_id, variant)\n        rows = [r for r in idx["episodes"] if (r["case_id"], r["method_id"], r["variant"]) == target]\n        traces = [json.loads((ROOT / "data/derived" / r["path"]).read_text(encoding="utf-8")) for r in rows]\n        rates.append(float(np.mean([bool(e["metrics"]["task_success"]) for e in traces])))\n        tails.append(float(np.percentile([e["metrics"]["controller_ms"] for e in traces], 95)))\n    positions = np.arange(len(variants)) + (offset - 0.5) * 0.34\n    ax.bar(positions, rates, width=0.34, label=f"{{method_id}} success")\n    ax2.plot(np.arange(len(variants)), tails, marker="o", linestyle="--", label=f"{{method_id}} p95 decision ms")\nax.set_xticks(np.arange(len(variants)), variants, rotation=25, ha="right")\nax.set_ylim(0, 1.08)\nax.set_ylabel("Verified task completion fraction")\nax2.set_ylabel("Controller decision p95 (ms)")\nax.set_title(f"{{case_id}} input sensitivity: outcome and decision tail")\nax.legend(loc="upper left", fontsize=8)\nax2.legend(loc="upper right", fontsize=8)\nax.grid(axis="y", alpha=0.22)\nimage_buffer = BytesIO()\nfig.savefig(image_buffer, format="png", dpi=160)\ndisplay(Image(data=image_buffer.getvalue()))\nplt.close(fig)\n'''
                 plot = {"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [], "source": code.splitlines(keepends=True)}
                 reads = {
@@ -918,20 +980,25 @@ Para evaluación emparejada, conserva estratos por familia y define el oráculo 
                     if language == "en" else
                     f" En esta vista de nivel {level} de {case_id}, los ejes emparejados describen las variantes indexadas, no la prevalencia operativa."
                 )
-                after = {"cell_type": "markdown", "metadata": {}, "source": reads.splitlines(keepends=True)}
+                legacy_prefix = reads.split(" In this level-", 1)[0] if language == "en" else reads.split(" En esta vista de nivel ", 1)[0]
+                notebook["cells"] = [
+                    cell for cell in notebook["cells"]
+                    if not (
+                        cell.get("cell_type") == "markdown"
+                        and _source(cell).lstrip().startswith(legacy_prefix)
+                    )
+                ]
+                existing_plot = next((i for i, cell in enumerate(notebook["cells"])
+                                      if cell.get("cell_type") == "code" and code_marker in _source(cell)), None)
                 if existing_plot is not None:
                     notebook["cells"][existing_plot] = plot
                     notebook["cells"][existing_plot - 1] = md
-                    if existing_plot + 1 < len(notebook["cells"]) and _source(notebook["cells"][existing_plot + 1]) == reads:
-                        notebook["cells"][existing_plot + 1] = after
-                    else:
-                        notebook["cells"].insert(existing_plot + 1, after)
                     changed_count += 1
                     path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
                     continue
                 anchor = next((i for i,c in enumerate(notebook["cells"]) if c.get("cell_type") == "markdown" and ("Controller latency by variant" in _source(c) or "Latencia del controlador por variante" in _source(c))), None)
                 insertion = anchor + 2 if anchor is not None else len(notebook["cells"])
-                notebook["cells"][insertion:insertion] = [md, plot, after]
+                notebook["cells"][insertion:insertion] = [md, plot]
                 changed_count += 1
                 path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -991,34 +1058,33 @@ Para evaluación emparejada, conserva estratos por familia y define el oráculo 
         groups.sort(key=lambda item: rank.get(item[0].casefold(), len(rank)))
         notebook["cells"] = prefix + [cell for _, group in groups for cell in group]
         path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    topic_labels = {
-        "01-fast-event-control": {"en": "guarded document actions", "es": "acciones documentales con guardas"},
-        "02-learned-action-policies": {"en": "learned HTTP action scoring", "es": "puntuación aprendida de acciones HTTP"},
-        "03-sequential-control": {"en": "asynchronous cancellation", "es": "cancelación asíncrona"},
-        "04-deliberation-allocation": {"en": "bounded planner delegation", "es": "delegación acotada al planificador"},
-        "05-evaluation-and-transfer": {"en": "core and transfer evaluation", "es": "evaluación central y de transferencia"},
-        "06-ablation-and-export-parity": {"en": "component ablation and export parity", "es": "ablación de componentes y paridad de exportación"},
-    }
+    # Remove boilerplate from earlier builds. Figure-specific notes are added
+    # below; the old sentence described no plotted measure and accumulated on reruns.
+    generic_panel_prefixes = ("This level-", "Este panel de nivel ")
     for language in ("en", "es"):
         for path in sorted((root / "notebooks" / language).rglob("*.ipynb")):
             notebook = json.loads(path.read_text(encoding="utf-8"))
-            topic = path.parent.name
-            label = topic_labels.get(topic, {}).get(language, topic)
-            level = path.name[:2]
-            i = 1
-            while i < len(notebook["cells"]):
-                previous, current = notebook["cells"][i - 1], notebook["cells"][i]
-                if previous.get("cell_type") == "code" and current.get("cell_type") == "code":
-                    explanation = (
-                        f"This level-{level} {label} panel aggregates each indexed variant after the preceding matched-run summary. It lets readers compare the single executed case with the frozen distribution while keeping their denominators separate."
-                        if language == "en" else
-                        f"Este panel de nivel {level} sobre {label} agrega cada variante indexada después del resumen emparejado anterior. Permite comparar el caso ejecutado con la distribución congelada y conservar denominadores separados."
-                    )
-                    notebook["cells"].insert(i, {"cell_type": "markdown", "metadata": {}, "source": (explanation + "\n").splitlines(keepends=True)})
-                    changed_count += 1
-                    i += 1
-                i += 1
-            path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            kept_cells = []
+            changed = False
+            for cell in notebook.get("cells", []):
+                if cell.get("cell_type") != "markdown":
+                    kept_cells.append(cell)
+                    continue
+                source = _source(cell)
+                paragraphs = source.split("\n\n")
+                kept = [paragraph for paragraph in paragraphs
+                        if not paragraph.lstrip().startswith(generic_panel_prefixes)]
+                cleaned = "\n\n".join(kept).strip()
+                if cleaned != source.strip():
+                    changed = True
+                    if not cleaned:
+                        continue
+                    cell["source"] = (cleaned + "\n").splitlines(keepends=True)
+                kept_cells.append(cell)
+            if changed:
+                notebook["cells"] = kept_cells
+                path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+                changed_count += 1
 
     figure_readers = {
         "01-fast-event-control": {
@@ -1053,6 +1119,22 @@ Para evaluación emparejada, conserva estratos por familia y define el oráculo 
             if topic not in figure_readers:
                 continue
             case = {"01-fast-event-control": "C01", "02-learned-action-policies": "C05", "03-sequential-control": "C07", "04-deliberation-allocation": "C13", "05-evaluation-and-transfer": "C01", "06-ablation-and-export-parity": "C07"}[topic]
+            # Rebuild only this generator's captions. Without this cleanup the
+            # prior prefix is appended again on every lesson rebuild, producing
+            # repeated prose and duplicate figure explanations.
+            generated_caption = re.compile(
+                rf"(?i)^(?:For {case}, this level-\d+ .* view:|Para {case}, esta vista de nivel \d+ )"
+            )
+            notebook["cells"] = [
+                cell for cell in notebook["cells"]
+                if not (
+                    cell.get("cell_type") == "markdown"
+                    and (
+                        "neuraxis-figure-context" in cell.get("metadata", {}).get("tags", [])
+                        or generated_caption.match(_source(cell).strip())
+                    )
+                )
+            ]
             i = 0
             while i < len(notebook["cells"]):
                 cell = notebook["cells"][i]
@@ -1082,7 +1164,7 @@ Para evaluación emparejada, conserva estratos por familia y define el oráculo 
                         if language == "en" else
                         f"Para {case}, esta vista de nivel {level} sobre {topic.replace('-', ' ')}: {detail}"
                     )
-                    notebook["cells"].insert(i + 1, {"cell_type": "markdown", "metadata": {}, "source": (contextual + "\n").splitlines(keepends=True)})
+                    notebook["cells"].insert(i + 1, {"cell_type": "markdown", "metadata": {"tags": ["neuraxis-figure-context"]}, "source": (contextual + "\n").splitlines(keepends=True)})
                     changed_count += 1
                     i += 1
                 i += 1

@@ -1,5 +1,5 @@
 # CAOS Neuraxis software design
-Date: 2026-12-12. Current deployed display release: 0.02.026; deployment evidence is recorded separately.
+Date: 2026-12-16. Current deployed display release: 0.02.028; deployment evidence is recorded separately.
 
 ## Problem and non-goals
 Provide an inspectable software-control workbench, scientific explanation, complete measured comparison and authenticated local workspace operation. The public companion replays evidence; actual user tools run on the user's loopback service. A browser simulation is visibly labeled and never substituted for native effect evidence.
@@ -90,7 +90,7 @@ Every Python requirements file is exactly pinned. Frontend ranges are constraine
 | stage | memory | disk | time | where it runs |
 |---|---|---|---|---|
 | bake | 8 GiB host RAM; bounded workers | 2 GiB extraction limit; 243 MB trace payload | Offline model fitting and episode generation; not a CI job | Maintainer-controlled research host |
-| tests | 8 GiB host RAM | Temporary case data; cleaned after run | Python, contract, browser, and fresh-kernel checks | CI and local disposable workspaces |
+| tests | 8 GiB host RAM | Temporary case data; cleaned after run | Python, contract, browser, and fresh-kernel checks | Local release qualification in disposable workspaces; hosted CI runs cheap guards and the relevant frontend build only |
 | build | 8 GiB host RAM | Static bundle plus immutable evidence | Frontend build and artifact hashing | CI build runner |
 | deploy | 512 MiB service memory; one CPU quota | 24 retained run directories; one-hour retention | Static switch is atomic; service health checked after install | Neuraxis deployment host |
 
@@ -189,11 +189,12 @@ acceptance until the live surfaces are reviewed by Felipe.
 
 ### Current deployed baseline
 
-Release 0.02.026 is the deployed baseline. It adopts CAOS Product Template 0.15.017 and shared shell 0.26.4. The release
-receipt [`docs/validation/0.02.026/release.json`](../validation/0.02.026/release.json) records the exact deployed
-commit and static archive digest, passing task/develop/main workflows, HTTPS and the production shell gate over 1,789
-measured states with zero failures and zero waivers. The gate covers the live `/` document route, `/app` surface route,
-all scientific and story routes, both languages, and the required viewport/theme/focus conditions. This evidence closes
-the former candidate's source and live-gate verification gap; it does not substitute for an independent reader's review
-of manuscripts or notebooks, nor does it authorize a new scientific claim. The 0.02.026 release receipt records that
-methods, data, and results are unchanged from 0.02.023.
+Release 0.02.028 is the deployed baseline. It adopts Reflexmesh 0.1.5 across runtime, operations, notebook and deployment
+environments, and refreshes all 38 bilingual notebooks against the published wheel. The source-bound receipt
+[`docs/validation/0.02.028/release.json`](../validation/0.02.028/release.json) records the exact static and operations
+archive digests, passing develop/main workflows, HTTPS deployment, live operations tests, and browser verification.
+The live shell gate passed 805 measured states with zero failures or waivers across phone and desktop layouts, both
+languages and themes, Focus, the six-step evidence story, and wide-font checks. The live content/tab audit passed 304
+checks with zero errors. Methods, data and results are unchanged from the prior research release. This deployment
+evidence does not substitute for an independent reader's review of manuscripts or notebooks; that review remains open
+in issue #120.
