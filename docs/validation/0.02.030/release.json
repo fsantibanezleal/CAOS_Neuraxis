@@ -50,5 +50,7 @@
     "manuscripts_published_to_zenodo": false,
     "publication_reason": "No manuscript or scientific result changed in this release."
   },
-  "release_note": "Corrects the bilingual executive benchmark source note and selective frontend CI inputs. No scientific result changed."
+  "release_note": "Corrects the bilingual executive benchmark source note and selective frontend CI inputs. No scientific result changed.",
+  "release_tag": "v0.02.030",
+  "tagged_commit": "9d6026490481badf7f653f3f4fe07b9af269805b"
 }
