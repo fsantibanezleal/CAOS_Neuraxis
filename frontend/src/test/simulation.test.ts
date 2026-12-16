@@ -19,6 +19,15 @@ function execute(id: string, method = 'M01', variant = 'nominal') {
   return s;
 }
 describe('virtual execution semantics', () => {
+  it('keeps virtual runs in the browser lane with explicit non-host provenance', () => {
+    const s = execute('C01');
+    expect(s.episode.lane).toBe('browser');
+    expect(s.episode.metrics.host_effects).toBe(0);
+    expect(s.episode.provenance.engine).toBe('neuraxis-browser-fsm-v1');
+    expect(s.episode.provenance.environment).toBe('deterministic virtual workspace');
+    expect(s.episode.provenance.host_effects).toBe(false);
+  });
+
   it('terminates all twenty nominal workflows using both actual exact policies', () => {
     for (const c of CASES)
       for (const m of ['M01', 'M02']) {

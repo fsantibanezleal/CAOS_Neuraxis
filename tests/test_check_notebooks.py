@@ -354,7 +354,7 @@ def test_a_spanish_notebook_that_is_not_a_counterpart_is_found(repo: Path) -> No
     def drop(doc: dict) -> None:
         doc["cells"] = [c for c in doc["cells"] if c["cell_type"] != "code"][:]
     edit(repo, "es", "01-basics/01-note.ipynb", drop)
-    assert found(repo, "es/01-basics/01-note.ipynb", "mirror", "not a full counterpart")
+    assert found(repo, "es/01-basics/01-note.ipynb", "mirror", "executable cells differ")
     edit(repo, "es", "01-basics/02-note.ipynb", lambda d: d["metadata"]["caos"].update(data=[]))
     assert found(repo, "es/01-basics/02-note.ipynb", "mirror", "caos.data differs")
 

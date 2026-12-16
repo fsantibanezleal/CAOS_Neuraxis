@@ -21,6 +21,49 @@ VARIANTS = {
     "unavailable_dependency",
     "boundary",
 }
+EN_NUMBER_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+    "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+}
+ES_NUMBER_WORDS = {
+    "uno": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5,
+    "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10,
+    "once": 11, "doce": 12,
+}
+
+
+def perfect_method_claim_findings(product_root: Path, perfect_methods: list[str]) -> list[str]:
+    """Catch stale prose counts for perfect methods against the audited episode aggregate."""
+    expected = len(perfect_methods)
+    english_count = r"(?P<count>\d+|" + "|".join(EN_NUMBER_WORDS) + r")"
+    spanish_count = r"(?P<count>\d+|" + "|".join(ES_NUMBER_WORDS) + r")"
+    patterns = (
+        ("en", re.compile(
+            english_count + r"\s+methods?\s+(?:solve\s+(?:all|every)|achieve\s+(?:a\s+)?perfect)",
+            re.IGNORECASE,
+        )),
+        ("es", re.compile(
+            spanish_count + r"\s+m[eé]todos?\s+(?:que\s+)?(?:resuelven|logran|alcanzan)\s+"
+            r"(?:(?:todos?|los?)\s+)?(?:\d[\d.,]*\s+)?(?:episodios|resultados|casos)",
+            re.IGNORECASE,
+        )),
+    )
+    candidates = [
+        *product_root.glob("manuscripts/**/*.tex"),
+        *product_root.glob("notebooks/**/*.ipynb"),
+        *product_root.glob("docs/**/*.md"),
+    ]
+    findings = []
+    for path in sorted(candidates):
+        text = path.read_text(encoding="utf-8")
+        for language, pattern in patterns:
+            words = EN_NUMBER_WORDS if language == "en" else ES_NUMBER_WORDS
+            for match in pattern.finditer(text):
+                raw = match.group("count").casefold()
+                observed = int(raw) if raw.isdecimal() else words[raw]
+                if observed != expected:
+                    findings.append(f"{path.relative_to(product_root)}: says {observed} perfect methods; artifacts show {expected}")
+    return findings
 
 
 def validate(root: Path, required_seeds: int = 10) -> dict:
@@ -137,6 +180,10 @@ def validate(root: Path, required_seeds: int = 10) -> dict:
             != {m for m in METHODS if successes[m] == counts[m]}
         ):
             raise ValueError("benchmark adequacy audit differs from canonical episodes")
+        if root == (ROOT / "data" / "derived").resolve():
+            narrative_findings = perfect_method_claim_findings(ROOT, adequacy["perfect_methods"])
+            if narrative_findings:
+                raise ValueError("perfect-method narrative differs from canonical episodes: " + "; ".join(narrative_findings))
     return {
         "episodes": len(seen),
         "cells": len(cells),

@@ -10,6 +10,8 @@ For general software workflows use reflexmesh's Runtime/Controller SDK or `refle
 
 See the [notebook reproduction guide](guides/09-reproduce-notebooks.md) for generating and verifying the bilingual read-only evidence notebooks.
 
+See the [continuous validation guide](guides/10_continuous-validation.md) for the change-scoped hosted lanes, local source gates, and main release boundary.
+
 ## Reproduce checkpoints and results
 
 Run `python data-pipeline/run.py all --model qwen3.5:4b` after explicitly installing the model in Ollama. This collects disjoint datasets, trains classical/recurrent/transition/RL policies, fits outcome-based routing gates, executes the complete held-out matrix and exports canonical results. It can take substantial time; source, model and split lineage are recorded and changed lineage prevents stale resume.

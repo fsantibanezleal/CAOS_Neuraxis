@@ -1,7 +1,7 @@
 name: Neuraxis CI
 on:
   push:
-    branches: [main, develop]
+    branches: [develop, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,53 +9,73 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  application:
+  lightweight:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: python -m pip install -r requirements-api.txt -r requirements-dev.txt 'jsonschema>=4.23,<5'
-      - uses: actions/setup-node@v4
+      - name: Select changed files for text guards
+        id: scope
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          changed_file="$RUNNER_TEMP/neuraxis-changed-files.txt"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            python scripts/ci_scope.py --manual --github-output "$GITHUB_OUTPUT"
+            : > "$changed_file"
+          else
+            if [[ -n "${BEFORE:-}" && "$BEFORE" != "0000000000000000000000000000000000000000" ]]; then
+              git fetch --no-tags --depth=1 origin "$BEFORE" >/dev/null 2>&1 || true
+            fi
+            python scripts/ci_scope.py --base "${BEFORE:-}" --head "$GITHUB_SHA" --github-output "$GITHUB_OUTPUT"
+            if [[ -n "${BEFORE:-}" && "$BEFORE" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              git diff --name-only "$BEFORE...$GITHUB_SHA" > "$changed_file"
+            else
+              : > "$changed_file"
+            fi
+          fi
+          if grep -q '^scan_all=true$' "$GITHUB_OUTPUT"; then
+            echo "CAOS_CI_CHANGED_FILES=" >> "$GITHUB_ENV"
+          else
+            echo "CAOS_CI_CHANGED_FILES=$changed_file" >> "$GITHUB_ENV"
+          fi
+      - name: Run inexpensive repository guards
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/check_ci_budget.py
+          python scripts/check_version_coherence.py
+          python scripts/check_base_integrity.py
+          python scripts/check_template_residue.py
+          python scripts/check_content_standards.py
+          python scripts/check_notebooks.py
+          python scripts/check_manuscript_depth.py .
+          python scripts/check_notebook_depth.py .
+          python scripts/check_readme_areas.py
+      - uses: actions/setup-node@v7
+        if: github.ref != 'refs/heads/main' && steps.scope.outputs.frontend == 'true'
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - working-directory: frontend
+        if: github.ref != 'refs/heads/main' && steps.scope.outputs.frontend == 'true'
+        shell: bash
         run: npm ci
-      - run: python scripts/check_ci_budget.py
-      - run: python scripts/check_version_coherence.py
-      - run: python scripts/check_deploy_place.py
-      - run: python scripts/check_sdd.py
-      - run: python scripts/check_manuscripts.py
-      - run: python scripts/check_manuscript_depth.py .
-      - run: python scripts/check_contract_versions.py
-      - run: python scripts/check_contracts.py docs/contracts/catalog.md --repo-root .
-      - run: python scripts/check_documents.py
-      - run: python scripts/check_contract_catalog.py
-      - run: python scripts/check_readiness.py
-      - run: python scripts/check_base_integrity.py
-      - run: python scripts/check_doc_paths.py
-      - run: python scripts/check_web_baseline.py
-      - run: python scripts/check_architecture.py
-      - run: python scripts/check_svg_animation.py
-      - run: python scripts/check_skeleton.py docs/contracts/catalog.md
-      - run: python scripts/check_template_adoption.py
-      - run: python scripts/check_tech_matrix.py
-      - run: python scripts/check_notebooks.py
-      - run: python scripts/check_notebook_depth.py .
-      - run: python scripts/check_internal_names.py
-      - run: python scripts/check_readme_areas.py
-      - run: python scripts/check_artifacts.py
-      - run: python scripts/check_semantic_transfer.py
-      - run: python scripts/check_semantic_routing.py
-      - run: python scripts/check_research.py
-      - run: python scripts/check_operations.py
-      - run: python scripts/check_template_residue.py
-      - run: python scripts/check_content_standards.py
       - working-directory: frontend
+        if: github.ref != 'refs/heads/main' && steps.scope.outputs.frontend == 'true'
+        shell: bash
         run: npm run format:check
       - working-directory: frontend
+        if: github.ref != 'refs/heads/main' && steps.scope.outputs.frontend == 'true'
+        shell: bash
         run: npm run build

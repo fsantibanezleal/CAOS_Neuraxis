@@ -93,12 +93,6 @@ For a scalar endpoint such as success, uncertainty must respect assignment and d
 \end{equation}
 where $\widehat{\theta}^{*}$ is recomputed for each resampled cluster sample. If every resample yields the same statistic, the collapsed interval describes archived variation, not certainty about an unobserved target population. This distinction is central to interpreting the negative result \cite{efron1993,demsar2006,nadeau2003}.
 
-For any scalar endpoint such as success, uncertainty must respect the assignment and dependence structure. If $Y_{fvs}$ is an outcome for family $f$, variant $v$, and seed $s$, a family-cluster procedure would resample families and retain all nested observations from each selected family. The archived suite is not a probability sample of families, so such an interval would remain conditional on this authored set. The seed-cluster bootstrap used for the frozen report is degenerate for repeated deterministic cells. In general, a percentile interval is
-\begin{equation}
-[L_{.025},U_{.975}]=[Q_{.025}(\widehat{\theta}^{*}),Q_{.975}(\widehat{\theta}^{*})],
-\end{equation}
-where $\widehat{\theta}^{*}$ is recomputed for each resampled cluster sample. If every resample yields the same statistic, $L_{.025}=U_{.975}$ describes the archive's variation, not certainty about an unobserved target population. This distinction is central to the negative interpretation here \cite{efron1993,demsar2006,nadeau2003}.
-
 The proposed controller has no unconditional performance guarantee. Such a guarantee would require assumptions about model calibration, counterfactual branch comparability, environment drift, planner quality, revision observability and broker correctness. The frozen benchmark has a deterministic guarded controller that solves every core task, and many repeated seeds preserve identical outcomes. This section states conditional interface properties; it does not prove a regret bound or safety theorem for arbitrary software environments.
 
 \section{Method: resource-versioned outcome-aware metacontrol}\label{sec:m12}

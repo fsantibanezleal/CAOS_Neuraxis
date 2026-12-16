@@ -2,7 +2,7 @@
 
 The public frontend and checked scientific data are static. A separate fixed-tool service runs source/configuration audits, CSV reconciliation and release-integrity checks; it produces session-owned findings and downloadable outputs. The authenticated native execution service runs locally with registered workloads and explicitly configured checkpoints/model. Do not expose the local bearer service as a public multi-tenant agent host.
 
-The selected target is the dedicated nginx static host `neuraxis.ml.fasl-work.com`. The public app repository does not use GitHub Pages. The release workflow verifies the complete artifact matrix and builds a content-hashed archive from `main`; its artifact is then deployed with `python scripts/deploy_static.py --archive dist/neuraxis-static.tar.gz --identity /path/to/operator/ssh/key`. The SSH key remains with the operator, outside the app and CI. No deployment runs training, changes benchmark results or needs model credentials.
+The selected target is the dedicated nginx static host `neuraxis.ml.fasl-work.com`. The public app repository does not use GitHub Pages. Hosted develop CI runs inexpensive repository guards and builds the frontend only when frontend files change. After lightweight main CI succeeds on the same commit, the release workflow builds the frontend and calls `package_static.py`, which verifies the complete committed artifact matrix and creates a content-hashed archive. The archive is then deployed with `python scripts/deploy_static.py --archive dist/neuraxis-static.tar.gz --identity /path/to/operator/ssh/key`. The SSH key remains with the operator, outside the app and CI. Full product tests, notebook execution, and scientific qualification run locally before promotion. No deployment runs training, changes benchmark results or needs model credentials.
 
 `scripts/package_static.py` enumerates every static file and its SHA256 in `release.json`. The server installer rejects archive links, traversal, duplicate members, missing evidence and digest mismatches, then atomically switches `current` to an immutable release folder. Prior releases remain available for explicit rollback. Initial host setup installs `neuraxis.nginx` and obtains a hostname-specific TLS certificate; the final served commit is visible at `/release.json`. The backend is never deployed with the static archive.
 
@@ -14,7 +14,7 @@ Before release, verify in-app navigation and bookmarked routes, canonical hydrat
 After validated sources are committed, run `python scripts/deploy_operations.py
 --identity /path/to/operator/ssh/key` (one command). The installer accepts only its
 seven explicitly named regular files, checks the archive digest and source commit,
-installs the published `reflexmesh[server]==0.1.2`, and runs under the dedicated
+installs the published `reflexmesh[server]==0.1.5`, and runs under the dedicated
 `neuraxis-operations` account. Code and venv are read-only to the service. Only
 `/var/lib/neuraxis-operations` is persistent writable state.
 

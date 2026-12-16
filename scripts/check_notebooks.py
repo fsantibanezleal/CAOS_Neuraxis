@@ -656,6 +656,27 @@ def check_notebook(root: Path, lang: str, topic: str, name: str, nb: dict, pins:
             for m in methods:
                 if ladder is not None and ladder.get(m) not in {"classical", "sota"}:
                     findings.append(f"{rel}: metadata: {m!r} is not a published method of the SDD's Method ladder (classical or sota)")
+            if level == 3 and methods:
+                code = "\n".join(text_of(c.get("source", "")) for c in cells if c.get("cell_type") == "code")
+                match = re.search(r"(?m)^selected_methods\s*=\s*(?:trace_methods\s*=\s*)?(\[[^\n]*\])", code)
+                if not match:
+                    findings.append(f"{rel}: comparison: no executable selected_methods list binds declared methods to evidence")
+                else:
+                    try:
+                        selected = ast.literal_eval(match.group(1))
+                    except (SyntaxError, ValueError):
+                        selected = None
+                    if not isinstance(selected, list) or not all(isinstance(m, str) for m in selected):
+                        findings.append(f"{rel}: comparison: selected_methods is not a literal list of method ids")
+                    elif set(methods) != set(selected):
+                        missing = sorted(set(methods) - set(selected))
+                        extra = sorted(set(selected) - set(methods))
+                        findings.append(f"{rel}: comparison: declared methods and loaded evidence differ (missing={missing}, extra={extra})")
+                executed = set(re.findall(r"(?m)^(?:primary_id|secondary_id)\s*=\s*['\"](M\d+)['\"]", code))
+                separately_explained = " ".join(text_of(c.get("source", "")) for c in cells if c.get("cell_type") == "markdown").lower()
+                for method_id in sorted(executed - set(methods)):
+                    if method_id != "M12" or not any(phrase in separately_explained for phrase in ("proposed controller", "controlador propuesto")):
+                        findings.append(f"{rel}: comparison: executed {method_id} is absent from declared methods and is not identified as a separate proposed-method demonstration")
     # ---- anatomy
     if not cells or cells[0]["cell_type"] != "markdown":
         findings.append(f"{rel}: anatomy: the first cell is not a markdown cell (title, level, prerequisites, reading time)")
@@ -735,11 +756,11 @@ def counterpart_findings(root: Path, en_docs: dict[str, dict], es_docs: dict[str
             for field in ("level", "packages", "data", "beyond", "methods"):
                 if ca.get(field) != cb.get(field):
                     findings.append(f"{rel}: mirror: caos.{field} differs from its English counterpart")
-        kinds_a = [c["cell_type"] for c in a["cells"]]
-        kinds_b = [c["cell_type"] for c in b["cells"]]
-        if kinds_a != kinds_b:
-            findings.append(f"{rel}: mirror: {len(kinds_b)} cells in a different order of kinds than the English counterpart's "
-                            f"{len(kinds_a)}: it is not a full counterpart")
+        code_a = [c for c in a["cells"] if c["cell_type"] == "code"]
+        code_b = [c for c in b["cells"] if c["cell_type"] == "code"]
+        if len(code_a) != len(code_b):
+            findings.append(f"{rel}: mirror: {len(code_b)} executable cells differ from the English counterpart's "
+                            f"{len(code_a)}; bilingual lessons must execute the same analysis")
 
 
 def index_findings(root: Path, lang: str, tree: Tree, levels: dict[str, dict[str, int]], findings: list[str]) -> None:

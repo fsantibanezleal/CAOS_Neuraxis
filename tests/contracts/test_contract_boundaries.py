@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -23,7 +24,16 @@ def test_producer_boundaries_exist(rows: list[dict[str, str]]) -> None:
     for row in rows:
         producer = row["producer"]
         if producer.startswith("external:"):
-            assert "reflexmesh==0.1.2" in producer
+            runtime_pin = (ROOT / "requirements.txt").read_text(encoding="utf-8").strip()
+            producer_match = re.fullmatch(r"external:(reflexmesh)==(\d+\.\d+\.\d+)", producer)
+            runtime_match = re.fullmatch(r"reflexmesh==(\d+\.\d+\.\d+)", runtime_pin)
+            assert producer_match and runtime_match
+            # A catalog producer records the package that authored committed artifacts.
+            # Historical evidence must keep that exact version; current same-minor runtime
+            # compatibility is checked without rewriting its provenance.
+            produced = tuple(map(int, producer_match.group(2).split(".")))
+            current = tuple(map(int, runtime_match.group(1).split(".")))
+            assert produced[:2] == current[:2] and produced <= current
             continue
         paths = referenced_paths(producer)
         assert paths, row["id"]

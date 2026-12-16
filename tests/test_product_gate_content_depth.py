@@ -38,7 +38,11 @@ def test_frontend_scope_does_not_run_source_or_notebook_gates(monkeypatch):
 
 
 def test_ci_and_release_workflows_enforce_content_depth():
-    expected = {"scripts/check_manuscript_depth.py", "scripts/check_notebook_depth.py"}
+    expected = {
+        "python scripts/check_manuscript_depth.py .",
+        "python scripts/check_notebook_depth.py .",
+    }
     for workflow in (ROOT / ".github/workflows/ci.yml", ROOT / ".github/workflows/build-release.yml"):
-        commands = {line.strip().removeprefix("- run: python ").removesuffix(" .") for line in workflow.read_text(encoding="utf-8").splitlines() if line.startswith("      - run: python scripts/")}
-        assert expected <= commands
+        source = workflow.read_text(encoding="utf-8")
+        for command in expected:
+            assert command in source

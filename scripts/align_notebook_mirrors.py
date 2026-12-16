@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Align EN/ES notebook cell boundaries without changing lesson content.
 
-The bilingual lessons sometimes split a prose section into different numbers
-of adjacent Markdown cells. This changes rendering boundaries but not content,
-and the mirror gate correctly requires the same cell-kind sequence. This tool
-merges only surplus adjacent Markdown cells within the same code-delimited
-section. It never edits source text or moves/changes executable cells.
+The bilingual lessons can split equivalent prose into different numbers of
+Markdown cells. Markdown boundaries do not affect execution, so this tool only
+merges surplus cells when both language versions have prose in the same
+code-delimited section. It never drops prose or moves/changes executable cells.
 """
 from __future__ import annotations
 
@@ -77,7 +76,10 @@ def align_pair(en_path: Path, es_path: Path) -> bool:
     es_result: list[dict] = []
     for gap, (en_md, es_md) in enumerate(zip(en_groups, es_groups)):
         target = min(len(en_md), len(es_md))
-        if len(en_md) != target or len(es_md) != target:
+        # If one language has no prose between these code cells, merging the
+        # other side down to zero is impossible and would destroy its caption.
+        # Keep the legitimate language-specific markdown boundary instead.
+        if target > 0 and (len(en_md) != target or len(es_md) != target):
             en_groups[gap] = reduce_group(en_md, target)
             es_groups[gap] = reduce_group(es_md, target)
             changed = True
@@ -90,8 +92,10 @@ def align_pair(en_path: Path, es_path: Path) -> bool:
             en_result.append(en_codes[code_index])
             es_result.append(es_codes[code_index])
 
-    if [c["cell_type"] for c in en_result] != [c["cell_type"] for c in es_result]:
-        raise AssertionError(f"normalization failed: {en_path} / {es_path}")
+    en_code = [c for c in en_result if c["cell_type"] == "code"]
+    es_code = [c for c in es_result if c["cell_type"] == "code"]
+    if len(en_code) != len(es_code):
+        raise AssertionError(f"executable-cell alignment failed: {en_path} / {es_path}")
     if changed:
         en["cells"] = en_result
         es["cells"] = es_result

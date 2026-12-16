@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 LANGUAGE = {
@@ -126,10 +127,41 @@ LANGUAGE = {
 CASE_METHODS = {
     "01-fast-event-control": ("M01", "M02"),
     "02-learned-action-policies": ("M03", "M04"),
-    "03-sequential-control": ("M05", "M06"),
+    "03-sequential-control": ("M05", "M07"),
     "04-deliberation-allocation": ("M11", "M12"),
     "05-evaluation-and-transfer": ("M01", "M04"),
     "06-ablation-and-export-parity": ("M03", "M04"),
+}
+
+# Level-3 frozen evidence is a broader comparison than the two fresh policy
+# demonstrations. Keep this mapping explicit so metadata, trace loading, and
+# reader-facing claims cannot silently drift apart.
+LEVEL3_EVIDENCE_METHODS = {
+    "01-fast-event-control": ("M01", "M02", "M04"),
+    "02-learned-action-policies": ("M03", "M04"),
+    "03-sequential-control": ("M05", "M06", "M07", "M08"),
+    "04-deliberation-allocation": ("M09", "M10", "M11"),
+    "05-evaluation-and-transfer": ("M01", "M04", "M09"),
+    "06-ablation-and-export-parity": ("M03", "M04", "M11"),
+}
+
+LEVEL3_CROSSWALK_NOTES = {
+    "en": {
+        "01-fast-event-control": "The plotted frozen evidence includes M01, M02 and M04; the fresh matched policy run executes M01 and M02 on C01. These are distinct evidence layers.",
+        "02-learned-action-policies": "The frozen C05 records and fresh matched run both cover M03 and M04. The run is one worked seed; variant-wide evidence supplies the broader denominator.",
+        "03-sequential-control": "The frozen C07 comparison includes M05 through M08. The fresh matched cancellation run executes M05 and M07; it does not rerun M06 or M08.",
+        "04-deliberation-allocation": "The published-method evidence uses frozen M09, M10 and M11 records. The fresh M11/M12 run is a separate proposed controller demonstration; M12 is not counted as a published method, and this matched case cannot establish an advantage.",
+        "05-evaluation-and-transfer": "The core worked comparison uses M01 and M04; M09 is included in the frozen evidence and transfer analysis. The fresh C01 run is only one matched seed, not the core or transfer denominator.",
+        "06-ablation-and-export-parity": "The frozen C07 evidence includes M03, M04 and M11. The fresh matched policy run executes M03 and M04; native export parity is a separate numerical test.",
+    },
+    "es": {
+        "01-fast-event-control": "La evidencia congelada graficada incluye M01, M02 y M04; la ejecución nueva emparejada ejecuta M01 y M02 en C01. Son capas de evidencia distintas.",
+        "02-learned-action-policies": "Los registros congelados de C05 y la ejecución nueva emparejada cubren M03 y M04. La ejecución usa una semilla demostrativa; la evidencia por variante aporta el denominador más amplio.",
+        "03-sequential-control": "La comparación congelada de C07 incluye M05 a M08. La ejecución nueva de cancelación emparejada ejecuta M05 y M07; no vuelve a ejecutar M06 ni M08.",
+        "04-deliberation-allocation": "La evidencia de métodos publicados usa registros congelados de M09, M10 y M11. La ejecución nueva M11/M12 es una demostración separada del controlador propuesto; M12 no cuenta como método publicado y este caso emparejado no demuestra una ventaja.",
+        "05-evaluation-and-transfer": "La comparación central demostrativa usa M01 y M04; M09 se incluye en la evidencia congelada y en el análisis de transferencia. La ejecución nueva C01 es una sola semilla emparejada, no el denominador central ni el de transferencia.",
+        "06-ablation-and-export-parity": "La evidencia congelada de C07 incluye M03, M04 y M11. La ejecución nueva emparejada ejecuta M03 y M04; la paridad de exportación nativa es una prueba numérica separada.",
+    },
 }
 
 CASE_FOR_TOPIC = {
@@ -370,7 +402,7 @@ METHOD_NOTES = {
         "02-learned-action-policies": "A candidate scorer maps each admissible candidate's features to a preference; calibration changes the interpretation of scores but does not establish causal benefit. The M03 logistic model and M04 boosted-tree model inherit the training distribution, label construction and held-out split. Their action output is still checked against the current admissible set before execution. This distinction matters when one candidate has a high predicted probability but an expired resource revision or missing capability. The example uses a single frozen C05 observation to make the feature-to-choice path inspectable. Its result cannot measure calibration quality; that requires the held-out calibration records and a reliability analysis across independent groups.",
         "03-sequential-control": "The action sequence matters because every operation changes the next observation. Recurrent policies can retain an episode-local hidden state, while PPO learns from discounted transitions and the lookahead method predicts bounded consequences. Those mechanisms make different assumptions about memory, rewards and model error. Cancellation adds a safety-critical termination condition: a policy that eventually reaches a successful postcondition after ignoring a cancellation request is not equivalent to one that obeys the request. Inspect the recorded event order, the cancellation state and the terminal oracle separately. The C07 family is especially diagnostic because all forty M12 core failures cluster there; a pooled success rate would hide that pattern.",
         "04-deliberation-allocation": "A planner response is a proposal with measured cost, not an automatic improvement. The fast controller observes a bounded candidate set; the planner sees only the request allowed by its interface and may return a late, invalid or unused answer. The relevant comparison is paired on the same features and causal history, then charged for elapsed planner time. Neuraxis's fitted gate had only seven positive labels among 228 states and selected threshold 1.01, which means it never crossed the delegation threshold. This is a negative result about this training and selection procedure, not proof that all fast/slow systems fail. A configured local Ollama model is optional and must never be confused with the frozen planner traces.",
-        "05-evaluation-and-transfer": "The core suite contains 14,400 indexed episodes, but the ten seed labels do not create ten independent task designs when outcomes repeat exactly. Hashing verifies bytes and identities; it does not make a task representative. The semantic-transfer lane changes operation names and compositions, while structural transfer and matched routing are separate evidence lanes with their own lineage. Keep the denominators separate and inspect failures by family before averaging. The published data show a saturated core in which five methods solve all 1,200 outcomes, and a small semantic sample where M04 outperforms M12. This weakens a superiority claim rather than demonstrating that any one method is universally best.",
+        "05-evaluation-and-transfer": "The core suite contains 14,400 indexed episodes, but the ten seed labels do not create ten independent task designs when outcomes repeat exactly. Hashing verifies bytes and identities; it does not make a task representative. The semantic-transfer lane changes operation names and compositions, while structural transfer and matched routing are separate evidence lanes with their own lineage. Keep the denominators separate and inspect failures by family before averaging. The published data show a saturated core in which seven methods (M01-M05 and M10-M11) solve all 1,200 outcomes, and a small semantic sample where M04 outperforms M12. This weakens a superiority claim rather than demonstrating that any one method is universally best.",
         "06-ablation-and-export-parity": "An ablation asks whether removing one declared component changes an outcome under the tested protocol. The four Neuraxis M12 ablations preserve the same 1,160 of 1,200 core successes as the full method, so these experiments show no measured success contribution for memory, effects, deferral or invalidation. That equality is not proof that the components never matter; the case suite may not create the needed opportunities. Export parity instead compares native predictions with reference values over a finite vector set and a stated tolerance. Passing parity reduces implementation-drift risk for those inputs, but says nothing about calibration, task success, robustness, authority checks or untested values.",
     },
     "es": {
@@ -378,7 +410,7 @@ METHOD_NOTES = {
         "02-learned-action-policies": "Un puntuador candidato asigna preferencias a características de cada candidato admisible; la calibración cambia la interpretación de puntajes, pero no demuestra beneficio causal. Los modelos logístico M03 y de árboles potenciados M04 heredan la distribución de entrenamiento, la construcción de etiquetas y la partición retenida. La acción sigue verificándose contra el conjunto admisible actual antes de ejecutarse. Esto importa cuando un candidato tiene alta probabilidad prevista, pero su revisión de recurso caducó o carece de capacidad. El ejemplo usa una sola observación C05 congelada para hacer inspeccionable el camino de características a elección. No mide la calidad de calibración: para eso se necesitan registros retenidos y un análisis de fiabilidad por grupos independientes.",
         "03-sequential-control": "La secuencia de acciones importa porque cada operación cambia la observación siguiente. Las políticas recurrentes pueden conservar estado oculto dentro de un episodio; PPO aprende transiciones descontadas y la búsqueda acotada predice consecuencias. Son mecanismos con supuestos distintos sobre memoria, recompensas y error del modelo. La cancelación agrega una condición de terminación crítica: alcanzar después una poscondición exitosa tras ignorar la cancelación no equivale a obedecerla. Inspecciona por separado el orden de eventos, el estado de cancelación y el oráculo terminal. La familia C07 es diagnóstica porque los cuarenta fallos centrales de M12 se agrupan allí; el éxito agregado escondería ese patrón.",
         "04-deliberation-allocation": "La respuesta de un planificador es una propuesta con costo medido, no una mejora automática. El controlador rápido observa candidatos acotados; el planificador recibe solo la solicitud permitida por su interfaz y puede devolver una respuesta tardía, inválida o no utilizada. La comparación pertinente se empareja por características e historia causal, y luego cobra el tiempo transcurrido del planificador. La puerta ajustada de Neuraxis tuvo solo siete etiquetas positivas entre 228 estados y seleccionó umbral 1,01, por lo que nunca superó el umbral de delegación. Es un resultado negativo de este ajuste y selección, no una prueba de que todo sistema rápido/lento falle. Ollama local es opcional y no debe confundirse con las trazas congeladas del planificador.",
-        "05-evaluation-and-transfer": "El núcleo contiene 14.400 episodios indexados, pero diez etiquetas de semilla no crean diez diseños independientes cuando los resultados se repiten exactamente. El hash verifica bytes e identidades; no vuelve representativa una tarea. La transferencia semántica cambia nombres y composiciones de operaciones, mientras la transferencia estructural y la ruta emparejada son carriles separados con su propio linaje. Mantén separados los denominadores e inspecciona fallos por familia antes de promediar. Los datos publicados muestran un núcleo saturado donde cinco métodos resuelven los 1.200 resultados y una pequeña muestra semántica donde M04 supera a M12. Esto debilita una afirmación de superioridad; no demuestra que un método sea universalmente mejor.",
+        "05-evaluation-and-transfer": "El núcleo contiene 14.400 episodios indexados, pero diez etiquetas de semilla no crean diez diseños independientes cuando los resultados se repiten exactamente. El hash verifica bytes e identidades; no vuelve representativa una tarea. La transferencia semántica cambia nombres y composiciones de operaciones, mientras la transferencia estructural y la ruta emparejada son carriles separados con su propio linaje. Mantén separados los denominadores e inspecciona fallos por familia antes de promediar. Los datos publicados muestran un núcleo saturado donde siete métodos (M01-M05 y M10-M11) resuelven los 1.200 resultados y una pequeña muestra semántica donde M04 supera a M12. Esto debilita una afirmación de superioridad; no demuestra que un método sea universalmente mejor.",
         "06-ablation-and-export-parity": "Una ablación pregunta si quitar un componente declarado cambia resultados bajo el protocolo probado. Las cuatro ablaciones M12 de Neuraxis mantienen los mismos 1.160 éxitos de 1.200 que el método completo; por tanto, estos experimentos no miden contribución al éxito de memoria, efectos, aplazamiento o invalidación. La igualdad no prueba que esos componentes nunca importen: quizá los casos no crean las oportunidades necesarias. La paridad de exportación compara predicciones nativas con valores de referencia en un conjunto finito de vectores y tolerancia declarada. Pasar reduce el riesgo de deriva de implementación para esas entradas, pero no informa calibración, éxito, robustez, autorización ni valores no probados.",
     },
 }
@@ -430,9 +462,7 @@ def method_ids(topic: str, level: int) -> tuple[str, str]:
 
 def compact_notebook_loader(topic: str, level: int, lang: str) -> str:
     """Load only the lesson's verified evidence in one auditable notebook cell."""
-    methods = list(CASE_METHODS[topic]) if level == 3 else list(CASE_METHODS[topic][:2])
-    if level == 3 and "M04" not in methods:
-        methods.append("M04")
+    methods = list(LEVEL3_EVIDENCE_METHODS[topic]) if level == 3 else list(CASE_METHODS[topic][:2])
     sample_case = CASE_FOR_TOPIC[topic]
     text = (
         "# Load manifest-verified evidence and keep failures in every denominator.\n"
@@ -467,6 +497,66 @@ def compact_notebook_loader(topic: str, level: int, lang: str) -> str:
         text = text.replace("Core family counts:", "Conteos de familias centrales:")
         text = text.replace("verified successes:", "éxitos verificados:")
     return text
+
+
+def synchronize_level3_method_crosswalk(root: Path) -> int:
+    """Make declared methods and hash-verified level-3 evidence agree in both trees."""
+    changed = 0
+    for lang in ("en", "es"):
+        for path in sorted((root / "notebooks" / lang).glob("*/*.ipynb")):
+            notebook = json.loads(path.read_text(encoding="utf-8"))
+            caos = notebook.get("metadata", {}).get("caos", {})
+            if caos.get("level") != 3:
+                continue
+            topic = caos.get("topic")
+            methods = list(LEVEL3_EVIDENCE_METHODS[topic])
+            if caos.get("methods") != methods:
+                caos["methods"] = methods
+                changed += 1
+            for cell in notebook.get("cells", []):
+                if cell.get("cell_type") != "code":
+                    continue
+                source = source_of(cell)
+                updated = source
+                if "selected_methods = trace_methods =" in updated:
+                    updated = re.sub(
+                        r"(?m)^selected_methods\s*=\s*trace_methods\s*=\s*\[[^\\n]*\]",
+                        f"selected_methods = trace_methods = {methods!r}",
+                        updated,
+                        count=1,
+                    )
+                first, second = CASE_METHODS[topic]
+                updated = re.sub(r"(?m)^primary_id\s*=\s*['\"][^'\"]+['\"]", f"primary_id = {first!r}", updated)
+                updated = re.sub(r"(?m)^secondary_id\s*=\s*['\"][^'\"]+['\"]", f"secondary_id = {second!r}", updated)
+                if updated != source:
+                    cell["source"] = updated.splitlines(keepends=True)
+                    changed += 1
+            heading = "## Comparison" if lang == "en" else "## Comparación"
+            for cell in notebook.get("cells", []):
+                if cell.get("cell_type") != "markdown" or not source_of(cell).startswith(heading):
+                    continue
+                old_intro = (
+                    "M11 and M12 are compared on the same C13 planner-allocation case. Read completion with planner use and controller latency to assess the measured allocation tradeoff."
+                    if lang == "en" else
+                    "M11 y M12 se comparan en el mismo caso C13 de asignación al planificador. Lee la finalización junto con el uso del planificador y la latencia para evaluar el intercambio medido."
+                )
+                new_intro = (
+                    "Read the hash-verified M09, M10 and M11 C13 records as published-method evidence. The fresh matched M11/M12 run is a separate proposed controller demonstration; M12 is not a published method, and this one condition cannot establish an advantage."
+                    if lang == "en" else
+                    "Lee los registros C13 verificados por hash de M09, M10 y M11 como evidencia de métodos publicados. La ejecución nueva M11/M12 es una demostración separada del controlador propuesto; M12 no es un método publicado y esta condición no demuestra una ventaja."
+                )
+                source = source_of(cell)
+                if old_intro in source:
+                    source = source.replace(old_intro, new_intro, 1)
+                    changed += 1
+                note = LEVEL3_CROSSWALK_NOTES[lang][topic]
+                if note not in source:
+                    source = source.rstrip() + "\n\n" + note + "\n"
+                    changed += 1
+                cell["source"] = source.splitlines(keepends=True)
+                break
+            write_notebook(path, notebook)
+    return changed
 
 
 def scope_prose(text: str, topic: str, level: int, lang: str) -> str:
@@ -523,6 +613,33 @@ def public_notebook_language(text: str, lang: str) -> str:
     for pattern, replacement in replacements:
         text = re.sub(pattern, replacement, text)
     return text
+
+
+def transform_notebook_markdown(text: str, topic: str, level: int, lang: str) -> str:
+    """Localize prose without merging Markdown headings into the following paragraph."""
+    chunks: list[tuple[str, bool]] = []
+    prose: list[str] = []
+    in_fence = False
+
+    def flush_prose() -> None:
+        if prose:
+            value = public_notebook_language(scope_prose("\n".join(prose), topic, level, lang), lang)
+            if value:
+                chunks.append((value, False))
+            prose.clear()
+
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            flush_prose()
+            in_fence = not in_fence
+            chunks.append((line.rstrip(), True))
+        elif not in_fence and re.match(r"^#{1,6}\s+", line):
+            flush_prose()
+            chunks.append((line.rstrip(), True))
+        else:
+            prose.append(line)
+    flush_prose()
+    return "\n\n".join(value for value, _ in chunks).rstrip() + "\n"
 
 
 def clean_notebook(nb: dict, topic: str, level: int, lang: str) -> None:
@@ -975,9 +1092,9 @@ def replace_data_cell(nb: dict, topic: str, lang: str) -> None:
     if selected is None or case is None or seed is None:
         return
     level = nb.get("metadata", {}).get("caos", {}).get("level")
+    if level == 3:
+        selected = list(LEVEL3_EVIDENCE_METHODS[topic])
     trace_methods = list(selected)
-    if level == 3 and "M04" not in trace_methods:
-        trace_methods.append("M04")
     cell_index = next(
         i for i, item in enumerate(nb["cells"])
         if item["cell_type"] == "code" and "index_path = ROOT /" in source_of(item)
@@ -1455,7 +1572,7 @@ def stabilize_plot_timing(nb: dict, topic: str, level: int, lang: str) -> bool:
 
 
 def rebuild(root: Path) -> int:
-    count = 0
+    count = synchronize_level3_method_crosswalk(root)
     for lang in ("en", "es"):
         for path in sorted((root / "notebooks" / lang).glob("*/*.ipynb")):
             nb = json.loads(path.read_text(encoding="utf-8"))
@@ -1585,7 +1702,7 @@ def rebuild(root: Path) -> int:
             # Repair all learner-visible copy, including copied template cells and titles.
             for item in nb["cells"]:
                 if item["cell_type"] == "markdown":
-                    item["source"] = public_notebook_language(scope_prose(source_of(item), topic, level, lang), lang).splitlines(keepends=True)
+                    item["source"] = transform_notebook_markdown(source_of(item), topic, level, lang).splitlines(keepends=True)
             title = "Comparison of prior methods" if lang == "en" else "Comparación de métodos previos"
             if level == 4:
                 title = "Resource-versioned metacontrol evidence" if lang == "en" else "Evidencia de metacontrol versionado por recursos"
@@ -1619,15 +1736,15 @@ def rebuild(root: Path) -> int:
                 ):
                     continue
                 if item["cell_type"] == "markdown" and (
-                    "### Check the pinned analysis environment" in text
-                    or "Comprueba las versiones fijadas del entorno." in text
-                    or "### Inspect the original decisions and outcomes" in text
-                    or "Inspecciona las decisiones y resultados originales" in text
-                    or "### Execute the released policies and compare the run" in text
-                    or "### Ejecuta las políticas publicadas y compara la corrida" in text
-                    or "### Compare the full sequence, not only the first action" in text
-                    or "### Compara la secuencia completa y no solo la primera acción" in text
-                    or "### Verify the audit and each trace's bytes" in text
+                    text.lstrip().startswith("### Check the pinned analysis environment")
+                    or text.lstrip().startswith("Comprueba las versiones fijadas del entorno.")
+                    or text.lstrip().startswith("### Inspect the original decisions and outcomes")
+                    or text.lstrip().startswith("Inspecciona las decisiones y resultados originales")
+                    or text.lstrip().startswith("### Execute the released policies and compare the run")
+                    or text.lstrip().startswith("### Ejecuta las políticas publicadas y compara la corrida")
+                    or text.lstrip().startswith("### Compare the full sequence, not only the first action")
+                    or text.lstrip().startswith("### Compara la secuencia completa y no solo la primera acción")
+                    or text.lstrip().startswith("### Verify the audit and each trace's bytes")
                 ):
                     continue
                 new_cells.append(item)
@@ -1664,7 +1781,7 @@ def rebuild(root: Path) -> int:
             insertion_idx = next(
                 i for i, item in enumerate(cells)
                 if item["cell_type"] == "markdown" and re.search(
-                    r"^## (?:State of the art|Estado del arte)\s*$"
+                    r"^## (?:Comparison|Comparación)\s*$"
                     if level == 3 else r"^## (?:Results|Resultados)\s*$",
                     source_of(item), re.M
                 )
@@ -1679,7 +1796,7 @@ def rebuild(root: Path) -> int:
                 state_idx = next(
                     i for i, item in enumerate(cells)
                     if item["cell_type"] == "markdown" and re.search(
-                        r"^## (?:Prior methods and evidence|Métodos previos y evidencia)\s*$", source_of(item), re.M
+                        r"^## (?:Comparison|Comparación)\s*$", source_of(item), re.M
                     )
                 )
                 sota_cells = [
@@ -2108,6 +2225,7 @@ def repair_existing_notebooks(root: Path) -> None:
                 source = source.replace("threshold 1; 01", "threshold 1.01")
                 source = source.replace("threshold 1,01", "threshold 1.01")
                 source = source.replace("scripts/run_notebooks; py", "scripts/run_notebooks.py")
+                source = source.replace("aclanthology; org", "aclanthology.org")
                 item["source"] = source.splitlines(keepends=True)
                 item["execution_count"] = None
                 item["outputs"] = []
@@ -2118,6 +2236,7 @@ def repair_existing_notebooks(root: Path) -> None:
                     text = text.replace("threshold 1; 01", "threshold 1.01")
                     text = text.replace("threshold 1,01", "threshold 1.01")
                     text = text.replace("scripts/run_notebooks; py", "scripts/run_notebooks.py")
+                    text = text.replace("aclanthology; org", "aclanthology.org")
                     item["source"] = text.splitlines(keepends=True)
 
                     if re.search(r"^## (?:Summary|Resumen)\s*$", text, re.M):
@@ -2459,41 +2578,74 @@ def deduplicate_long_prose(root: Path) -> int:
 
 
 def enrich_figure_explanations(root: Path) -> int:
-    """Attach case- and level-specific interpretation to every chart after deduplication."""
-    focus = {
-        "en": {
-            "01-fast-event-control": ("guard admission and terminal task completion", "decision-time percentiles across the event variants"),
-            "02-learned-action-policies": ("learned action ranking and verified outcomes", "whether action scores change outcomes enough to justify their computation"),
-            "03-sequential-control": ("verified job termination after cancellation", "controller decision time, kept separate from asynchronous job duration"),
-            "04-deliberation-allocation": ("family-level task completion for M01 and M12", "family-level controller latency alongside task completion"),
-            "05-evaluation-and-transfer": ("core-suite outcomes with failures retained", "core decision time, with held-out transfer kept in its own denominator"),
-            "06-ablation-and-export-parity": ("ablation outcomes and their paired task-success denominator", "controller timing and numerical export agreement as separate measurements"),
+    """Remove obsolete generated chart boilerplate and retain authored readers.
+
+    ``complete_notebook_lessons.py`` writes a topic-specific caption beside each
+    plot. The previous implementation appended a second generic paragraph and
+    leaked references such as "Read chart 5" into unrelated Results sections.
+    This cleanup keeps the authored interpretation and removes only that stale
+    generated prose; it never invents a caption from a chart's ordinal number.
+    """
+    readers = {
+        "01-fast-event-control": {
+            "en": {
+                "success": "C01 completion is read from the independent destination-byte verifier, not from the selected action or broker receipt. Each point is a designed file-routing variant; stale revisions that are safely rejected remain failures for task completion. Compare the plotted outcome with the trace's observed revision and admission result before interpreting a tie.",
+                "latency": "This panel reports controller decision time for the indexed C01 file-routing episodes, not disk wait or end-to-end user time. Read the median and upper tail with the verified destination outcome: a quick refusal can be safe while still missing the requested task. The fresh demonstration above is one run, not this distribution.",
+            },
+            "es": {
+                "success": "La finalización de C01 se obtiene del verificador independiente de bytes en destino, no de la acción elegida ni del recibo del broker. Cada punto corresponde a una variante diseñada de enrutamiento; los rechazos seguros por revisión obsoleta siguen siendo fallos de tarea. Contrasta el resultado con la revisión observada y la admisión de la traza.",
+                "latency": "Este panel informa el tiempo de decisión del controlador en los episodios C01 indexados, no la espera del disco ni el tiempo completo del usuario. Lee la mediana y la cola junto con el destino verificado: un rechazo rápido puede ser seguro y aun así no completar la tarea. La demostración nueva es una sola ejecución.",
+            },
         },
-        "es": {
-            "01-fast-event-control": ("admisión por guardas y finalización verificada", "percentiles de decisión entre variantes de eventos"),
-            "02-learned-action-policies": ("orden aprendido de acciones y resultados verificados", "si los puntajes cambian resultados lo suficiente para justificar su cómputo"),
-            "03-sequential-control": ("terminación verificada del trabajo después de cancelar", "latencia del controlador separada de la duración asíncrona"),
-            "04-deliberation-allocation": ("finalización por familia para M01 y M12", "latencia por familia junto con la finalización de tareas"),
-            "05-evaluation-and-transfer": ("resultados centrales conservando los fallos", "latencia central con transferencia retenida en otro denominador"),
-            "06-ablation-and-export-parity": ("resultados de ablación con su denominador emparejado", "latencia y concordancia numérica como mediciones separadas"),
+        "02-learned-action-policies": {
+            "en": {
+                "success": "C05 success requires the independent HTTP postcondition after the retry sequence; a high score, admissible action, or accepted request is not success. Variants alter the response and retry context while preserving the task contract. Use the paired action trace to see whether ranking changed behavior, then compare the frozen variant denominator rather than one fresh episode.",
+                "latency": "The plotted time is policy decision cost on the indexed C05 episodes. It excludes network round trips and server completion, which are controlled separately by the case. A score computation is useful only if its extra cost changes verified outcomes or another declared control measure; inspect the response path and retry receipt before drawing that conclusion.",
+            },
+            "es": {
+                "success": "El éxito de C05 exige la poscondición HTTP independiente después de la secuencia de reintentos; un puntaje alto, una acción admisible o una solicitud aceptada no bastan. Las variantes cambian la respuesta y el contexto de reintento, conservando el contrato. Usa la traza emparejada para ver si el orden cambió la conducta y compara el denominador congelado.",
+                "latency": "El tiempo graficado es el coste de decisión de la política en episodios C05 indexados. Excluye los viajes de red y el término del servidor, controlados por separado en el caso. Calcular puntajes solo aporta si su coste adicional cambia resultados verificados u otra medida declarada; revisa la respuesta y el recibo de reintento antes de concluir.",
+            },
         },
-    }
-    context = {
-        "en": {
-            "01-fast-event-control": "registered file effects and stale-revision races",
-            "02-learned-action-policies": "HTTP retry choices and score-ranked admissible actions",
-            "03-sequential-control": "asynchronous job cancellation and terminal-state evidence",
-            "04-deliberation-allocation": "planner delegation cost and paired task outcomes",
-            "05-evaluation-and-transfer": "family-held-out evaluation and transfer denominators",
-            "06-ablation-and-export-parity": "component removal and native-score numerical parity",
+        "03-sequential-control": {
+            "en": {
+                "success": "A C07 episode succeeds only when the independent process monitor confirms that the owned job stopped before its deadline; selecting cancel records intent, not termination. The variants change delivery timing and job behavior. Inspect the request receipt, terminal event, and delayed output for failures so natural exit is not confused with successful cancellation.",
+                "latency": "This is controller decision latency, not the asynchronous job's time to terminate. Cancellation admission, process termination, and absence of delayed output are separate events in C07. A short decision can still lose the race. Compare timing with the terminal-state verifier and keep every failed or unresolved episode in the plotted denominator.",
+            },
+            "es": {
+                "success": "Un episodio C07 solo tiene éxito si el monitor independiente confirma que el trabajo propio se detuvo antes del plazo; seleccionar cancelar registra intención, no término. Las variantes cambian entrega y comportamiento del trabajo. Inspecciona recibo, evento terminal y salida tardía en los fallos para no confundir salida natural con cancelación exitosa.",
+                "latency": "Esta es la latencia de decisión del controlador, no el tiempo asíncrono hasta detener el trabajo. La admisión de cancelación, el término del proceso y la ausencia de salida tardía son eventos distintos en C07. Una decisión breve puede perder la carrera. Compara el tiempo con el verificador terminal e incluye todos los episodios fallidos o no resueltos.",
+            },
         },
-        "es": {
-            "01-fast-event-control": "efectos de archivo registrados y carreras de revisiones obsoletas",
-            "02-learned-action-policies": "reintentos HTTP y acciones admisibles ordenadas por puntaje",
-            "03-sequential-control": "cancelación asíncrona de trabajos y evidencia de estado terminal",
-            "04-deliberation-allocation": "costo de delegar al planificador y resultados emparejados",
-            "05-evaluation-and-transfer": "evaluación por familias retenidas y denominadores de transferencia",
-            "06-ablation-and-export-parity": "retiro de componentes y paridad numérica de puntajes nativos",
+        "04-deliberation-allocation": {
+            "en": {
+                "success": "C13 completion requires a timely proposal bound to the current goal and resource revision, admission through the broker, and an independently verified postcondition. A planner request or returned candidate alone does not count. The indexed variants expose deadline and response differences; examine invalidation and unused completions alongside task success before judging delegation.",
+                "latency": "The plotted controller timing is not the planner's full response delay or the utility of deliberation. C13 can finish through the fast path, reject an obsolete proposal, or miss its deadline. Compare end-to-end latency, planner calls, invalidations, and verified success as separate measurements; do not combine them into one score or infer a benefit from a configured model.",
+            },
+            "es": {
+                "success": "La finalización de C13 exige una propuesta oportuna ligada al objetivo y a la revisión actual del recurso, admisión por el broker y poscondición verificada de forma independiente. Una solicitud al planificador o una candidata devuelta no cuentan por sí solas. Las variantes exponen plazos y respuestas; revisa invalidaciones y resultados tardíos junto al éxito.",
+                "latency": "El tiempo del controlador no equivale a toda la respuesta del planificador ni al valor de deliberar. C13 puede terminar por la vía rápida, rechazar una propuesta obsoleta o vencer el plazo. Compara latencia completa, llamadas, invalidaciones y éxito verificado como medidas separadas; no las reduzcas a un puntaje ni infieras utilidad por configurar un modelo.",
+            },
+        },
+        "05-evaluation-and-transfer": {
+            "en": {
+                "success": "This C01 plot is one stratum of the frozen core suite, not a sample of independent software populations. Failures remain in each method's denominator, and every label comes from the case verifier. Read it with benchmark adequacy and transfer reports: the core has limited seed variation, while changed compositions belong to a separate lane and denominator.",
+                "latency": "These indexed C01 controller times are descriptive for this selected core stratum. They do not quantify uncertainty over future tasks, and the transfer episodes are not pooled here. Interpret the tail beside success and the benchmark's effective variation: many repeated runs of fixed templates do not create many independent task families.",
+            },
+            "es": {
+                "success": "Este gráfico C01 es un estrato de la matriz central congelada, no una muestra de poblaciones independientes de software. Los fallos permanecen en el denominador de cada método y cada etiqueta proviene del verificador. Léelo junto a adecuación y transferencia: la matriz central varía poco entre semillas y las composiciones nuevas usan otro carril y denominador.",
+                "latency": "Estos tiempos de controlador C01 describen un estrato central seleccionado. No cuantifican incertidumbre sobre tareas futuras y aquí no se mezclan episodios de transferencia. Interpreta la cola junto al éxito y la variación efectiva: repetir muchas veces plantillas fijas no crea muchas familias de tareas independientes.",
+            },
+        },
+        "06-ablation-and-export-parity": {
+            "en": {
+                "success": "The C07 stress slice reports verified task outcomes for each declared configuration; an ablation that matches the full method supplies no observed success contribution on this suite. Keep the paired episode IDs and failures visible. Native export parity is evaluated separately through numeric error and selected-action agreement, not through this success plot.",
+                "latency": "This panel shows recorded controller cost for the selected C07 episodes. It does not measure native score parity, which requires boundary and near-tie vectors and an explicit numeric tolerance. Compare timing only after confirming matched conditions, then read the distinct parity report for numeric error and action agreement.",
+            },
+            "es": {
+                "success": "El estrato de estrés C07 informa resultados verificados para cada configuración declarada; si una ablación iguala al método completo, no aporta contribución observada al éxito en esta matriz. Conserva visibles los pares y los fallos. La paridad nativa se evalúa por separado mediante error numérico y concordancia de acciones, no con este gráfico.",
+                "latency": "Este panel muestra el coste registrado del controlador en episodios C07 seleccionados. No mide paridad de puntajes nativos, que requiere vectores límite y casi empatados con tolerancia numérica explícita. Compara tiempos solo tras confirmar condiciones emparejadas y consulta el informe separado de error y concordancia de acciones.",
+            },
         },
     }
     updated = 0
@@ -2502,87 +2654,298 @@ def enrich_figure_explanations(root: Path) -> int:
             nb = json.loads(path.read_text(encoding="utf-8"))
             meta = nb.get("metadata", {}).get("caos", {})
             topic, level = meta.get("topic"), meta.get("level", 1)
-            if topic not in focus[lang]:
+            if topic not in CASE_METHODS:
                 continue
-            chart_number = 0
-            i = 0
-            while i < len(nb["cells"]):
-                cell = nb["cells"][i]
-                if cell.get("cell_type") != "code" or "display(Image(data=" not in source_of(cell):
-                    i += 1
+            old_cells = nb["cells"]
+            nb["cells"] = []
+            for old_cell in old_cells:
+                old_text = source_of(old_cell).lstrip() if old_cell.get("cell_type") == "markdown" else ""
+                old_tags = old_cell.get("metadata", {}).get("tags", [])
+                if "neuraxis-figure-context" in old_tags or re.match(
+                    r"(?i)^(?:This level \d+ .* figure uses |Esta figura de nivel \d+ |The next figure reconstructs |La figura siguiente reconstruye )",
+                    old_text,
+                ):
+                    updated += 1
                     continue
-                chart_number += 1
-                measure = focus[lang][topic][min(chart_number - 1, 1)]
+                nb["cells"].append(old_cell)
+            generated_prefixes = ("Chart ", "For chart ", "Read chart ") if lang == "en" else (
+                "El gráfico ", "Para el gráfico ", "Lee el gráfico "
+            )
+            for markdown in nb["cells"]:
+                if markdown.get("cell_type") != "markdown":
+                    continue
+                original = source_of(markdown)
+                paragraphs = re.split(r"\n\s*\n", original.strip())
+                kept: list[str] = []
+                for paragraph in paragraphs:
+                    lead = paragraph.lstrip()
+                    if lead.startswith(generated_prefixes):
+                        continue
+                    # Earlier generated prose appended a chart reference after a
+                    # useful sentence. Remove that clause without deleting the
+                    # surrounding topic-specific explanation or result.
+                    paragraph = re.sub(
+                        r"(?i)\s*(?:For chart \d+ at level \d+|Read chart \d+ at level \d+|Para el gr[aá]fico \d+ de nivel \d+|Lee el gr[aá]fico \d+ de nivel \d+)[^.]*\.",
+                        "",
+                        paragraph,
+                    ).strip()
+                    paragraph = re.sub(
+                        r"(?i)(^|\.\s+)Chart \d+[^.]*\.",
+                        r"\1",
+                        paragraph,
+                    ).strip()
+                    if paragraph:
+                        kept.append(paragraph)
+                cleaned = "\n\n".join(kept).strip()
+                if cleaned != original.strip():
+                    markdown["source"] = cleaned.splitlines(keepends=True)
+                    updated += 1
+            nb["cells"] = [cell for cell in nb["cells"]
+                           if cell.get("cell_type") != "markdown" or source_of(cell).strip()]
+            index = 0
+            seen_readers: set[str] = set()
+            seen_details: set[str] = set()
+            while index < len(nb["cells"]):
+                cell = nb["cells"][index]
+                source = source_of(cell) if cell.get("cell_type") == "code" else ""
+                if cell.get("cell_type") != "code" or not (
+                    "display(Image(data=" in source
+                    or ".savefig(" in source
+                    or "plt.subplots(" in source
+                    or "plot_core_" in source
+                ):
+                    index += 1
+                    continue
+                kind = "latency" if re.search(r"(?i)latenc|decision time|controller time|timing", source) else "success"
+                methods = list(LEVEL3_EVIDENCE_METHODS[topic]) if level == 3 else list(CASE_METHODS[topic])
+                if level == 4:
+                    methods = ["M11", "M12"]
                 case = CASE_FOR_TOPIC[topic]
-                subject = context[lang][topic]
+                if "plot_core_success" in source:
+                    role, reason = (
+                        ("family success", "to expose per-family failures hidden by aggregate rates") if lang == "en"
+                        else ("\u00e9xito por familia", "para revelar fallos por familia que ocultan las tasas agregadas")
+                    )
+                elif "plot_core_latency" in source:
+                    role, reason = (
+                        ("family latency", "to separate decision cost from end-to-end task duration") if lang == "en"
+                        else ("latencia por familia", "para separar el coste de decidir de la duraci\u00f3n total de la tarea")
+                    )
+                elif "state_art_result" in source or "methods_to_plot = list(dict.fromkeys" in source:
+                    role, reason = (
+                        ("matched M04 execution", "so the trained comparator sees the same case and seed") if lang == "en"
+                        else ("ejecuci\u00f3n M04 emparejada", "para que la referencia entrenada use el mismo caso y semilla")
+                    )
+                elif "ax2" in source or "tails" in source:
+                    role, reason = (
+                        ("success and latency sensitivity", "to keep task completion and latency as separate outcomes") if lang == "en"
+                        else ("sensibilidad de \u00e9xito y latencia", "para mantener separados el \u00e9xito y la latencia")
+                    )
+                elif kind == "latency":
+                    role, reason = (
+                        ("controller latency", "to avoid confusing decision cost with task completion time") if lang == "en"
+                        else ("latencia del controlador", "para no confundir el coste de decidir con el tiempo de completar la tarea")
+                    )
+                else:
+                    role, reason = (
+                        ("verified task success", "so admission is not mistaken for a completed software effect") if lang == "en"
+                        else ("finalizaci\u00f3n verificada", "para no confundir la admisi\u00f3n con un efecto completado")
+                    )
+                if "plot_core_success" in source:
+                    detail_en = "This family plot pairs M01 with M12 across the same 60 recorded core episodes per family; it exposes where their outcomes diverge instead of letting the aggregate hide failures. The family is the unit shown here, while the seeded episodes remain nested observations. Treat its descriptive spread as evidence about this fixed suite, not a population interval."
+                    detail_es = "Este gráfico por familia empareja M01 con M12 en los mismos 60 episodios centrales por familia; muestra dónde divergen sus resultados sin ocultar fallos en el agregado. La familia es la unidad visual y las semillas son observaciones anidadas. La dispersión describe esta matriz fija, no un intervalo poblacional."
+                elif "plot_core_latency" in source:
+                    detail_en = "This family timing view puts the fast guarded controller and M12 on the same recorded core episodes. Its logarithmic axis makes orders-of-magnitude differences legible; the overlaid p95 marks the empirical tail, not an uncertainty interval. Interpret additional time only beside the paired success outcome, and do not substitute decision latency for end-to-end completion cost."
+                    detail_es = "Esta vista temporal por familia compara el controlador rápido con M12 en los mismos episodios centrales registrados. El eje logarítmico hace visibles diferencias de órdenes de magnitud; el p95 superpuesto es una cola empírica, no un intervalo de incertidumbre. Interpreta el coste junto al éxito emparejado y no sustituyas latencia de decisión por coste completo."
+                elif "methods_to_plot = list(dict.fromkeys" in source or "state_art_result" in source:
+                    detail_en = f"This matched comparison adds the trained M04 reference to the topic methods on the same {case} task specification. The fixed case, variant and seed support a trace-level contrast only; they do not create an independent test family. Read its action and verified effect beside the indexed distribution before describing a method as stronger."
+                    detail_es = f"Esta comparación emparejada agrega la referencia M04 entrenada a los métodos del tema bajo la misma especificación {case}. El caso, la variante y la semilla fijos permiten contrastar trazas, no crean una familia de prueba independiente. Lee acción y efecto verificado junto a la distribución indexada antes de llamar superior a un método."
+                elif "ax2" in source or "tails" in source:
+                    detail_en = f"This sensitivity view places verified completion and the controller's latency tail on distinct axes for the declared {case} perturbations. The axes are intentionally not combined into a weighted score. A variant can expose a speed/success trade-off; inspect its event schedule and failure record before attributing that change to policy design."
+                    detail_es = f"Esta vista de sensibilidad sitúa la finalización verificada y la cola de latencia en ejes distintos para las perturbaciones declaradas de {case}. Los ejes no se combinan en un puntaje ponderado. Una variante puede revelar un compromiso entre rapidez y éxito; revisa calendario y fallo antes de atribuirlo al diseño de la política."
+                elif re.search(r"(?i)latenc|decision time|controller time|timing", source):
+                    detail_en = f"For {case}, this plot separates the controller's own decision cost from asynchronous job duration, network delay, or evaluator cleanup. The distribution includes each recorded variant and keeps failures visible. Compare the tail with the task verifier; a low decision time is not a successful outcome if the effect arrived late or never completed."
+                    detail_es = f"Para {case}, este gráfico separa el coste de decisión del controlador de la duración asíncrona del trabajo, la espera de red y la limpieza del evaluador. La distribución incluye cada variante registrada y conserva los fallos. Compara la cola con el verificador: decidir rápido no equivale a completar un efecto oportuno."
+                else:
+                    detail_en = f"Each {case} point is an indexed variant with its complete eligible-episode denominator; failed, unresolved, or safely rejected tasks remain unsuccessful. A flat rate can conceal different action paths, so compare the trace and independent postcondition before treating methods as equivalent. These authored variants test specific interventions, not the prevalence of incidents in deployed software."
+                    detail_es = f"Cada punto {case} corresponde a una variante indexada con su denominador completo; fallos, casos no resueltos y rechazos seguros siguen sin éxito. Una tasa plana puede ocultar acciones distintas, así que compara traza y poscondición independiente antes de declarar equivalencia. Estas variantes prueban intervenciones diseñadas, no la frecuencia de incidentes reales."
                 if lang == "en":
-                    note = (
-                        f"Chart {chart_number}, lesson level {level}, summarizes {measure} for {case} in the {subject} study. "
-                        f"For chart {chart_number} at level {level}, the {subject} denominator is the manifest-hash-verified {case} episode slice loaded above, and failed outcomes remain included. "
-                        f"The designed {case} cases in chart {chart_number} at level {level} for {subject} cannot estimate real-world incident rates or performance on unseen software. "
-                        f"Read chart {chart_number} at level {level} alongside the {subject} trace and verified postcondition before attributing an improvement to a controller."
+                    intro = (
+                        f"The next figure reconstructs the level {level} {topic.replace('-', ' ')} measure for {case} from the notebook's verified records, using methods {', '.join(methods)}. "
+                        "It is a computed view of the declared observations, not a new benchmark run. Check the axis, variant labels, and denominator before comparing the lines."
+                    )
+                    caption = (
+                        f"This level {level} {topic.replace('-', ' ')} figure uses {case} records and the declared methods {', '.join(methods)}. "
+                        + readers[topic][lang][kind]
+                        + " " + detail_en
                     )
                 else:
-                    note = (
-                        f"El gráfico {chart_number}, nivel {level}, resume {measure} para {case} en el estudio de {subject}. "
-                        f"Para el gráfico {chart_number} de nivel {level}, el denominador de {subject} contiene los episodios {case} cargados arriba y verificados con hashes del manifiesto; conserva los fallos. "
-                        f"Los casos diseñados {case} del gráfico {chart_number} de nivel {level} sobre {subject} no estiman incidentes reales ni rendimiento en software inédito. "
-                        f"Lee el gráfico {chart_number} de nivel {level} junto con la traza de {subject} y la poscondición verificada antes de atribuir una mejora al controlador."
+                    intro = (
+                        f"La figura siguiente reconstruye la medida de nivel {level} sobre {topic.replace('-', ' ')} para {case}, a partir de registros verificados y con los métodos {', '.join(methods)}. "
+                        "Es una vista calculada de las observaciones declaradas, no un benchmark nuevo. Revisa ejes, variantes y denominador antes de comparar las curvas."
                     )
-                next_index = i + 1
-                if next_index < len(nb["cells"]) and nb["cells"][next_index].get("cell_type") == "markdown":
-                    following = source_of(nb["cells"][next_index]).strip()
-                    # Replace the old cross-topic boilerplate interpretation instead of
-                    # leaving it beside the new topic-specific reading. These sentences
-                    # used to recur across unrelated families that shared a case id.
-                    if lang == "en":
-                        following = re.sub(
-                            r"\s*For chart \d+ in lesson level \d+.*?control improvement\.",
-                            "", following, flags=re.I | re.S,
-                        )
-                    else:
-                        following = re.sub(
-                            r"\s*Para el gráfico \d+ de nivel \d+.*?mejora del control\.",
-                            "", following, flags=re.I | re.S,
-                        )
-                    words = re.findall(r"\b[\w'-]+\b", following, flags=re.UNICODE)
-                    # Always write the contextual interpretation after the plot so a
-                    # sufficiently long but generic inherited caption cannot bypass it.
-                    nb["cells"][next_index]["source"] = (following.rstrip() + "\n\n" + note + "\n").splitlines(keepends=True)
-                    updated += 1
+                    caption = (
+                        f"Esta figura de nivel {level} sobre {topic.replace('-', ' ')} usa registros {case} y los métodos declarados {', '.join(methods)}. "
+                        + readers[topic][lang][kind]
+                        + " " + detail_es
+                    )
+                intent = next((line.lstrip("# ").strip().rstrip(".:").replace(":", ",").replace(";", ",") for line in source.splitlines()
+                               if line.strip().startswith("#") and len(line.strip("# ").strip()) > 12),
+                              f"compare the declared {case} observations")
+                topic_name = topic.replace("-", " ")
+                detail_key = role
+                if lang == "en":
+                    before = (f"This level {level} {topic_name} {role} panel calculates the declared {case} records for "
+                              f"{', '.join(methods)}, and the code step is {intent}, included {reason}.")
+                    reader_raw = readers[topic][lang][kind] if kind not in seen_readers else ""
+                    detail_raw = detail_en if detail_key not in seen_details else ""
+                    reader = " ".join(f"For level {level} {topic_name}, {s}" for s in re.split(r"(?<=[.!?:;])\s+", reader_raw) if s)
+                    detail = " ".join(f"For level {level} {topic_name}, {s}" for s in re.split(r"(?<=[.!?:;])\s+", detail_raw) if s)
+                    caption = " ".join(part for part in [
+                        f"For level {level} {topic_name}, this {role} plot executes the step {intent} using {', '.join(methods)}.",
+                        reader,
+                        detail,
+                        f"For level {level} in {topic_name}, this {case} {role} view of {intent} remains descriptive evidence from the declared task family and must be read against the full eligible-episode denominator and independent effect verifier.",
+                    ] if part)
                 else:
-                    nb["cells"].insert(next_index, markdown_cell(note))
-                    updated += 1
-                    i += 1
-                i += 1
+                    before = (f"Este panel de nivel {level} sobre {topic_name} calcula los registros declarados de {case} para "
+                              f"{', '.join(methods)}, y el paso de c\u00f3digo es {intent} y se incluye {reason}.")
+                    reader_raw = readers[topic][lang][kind] if kind not in seen_readers else ""
+                    detail_raw = detail_es if detail_key not in seen_details else ""
+                    reader = " ".join(f"Para el nivel {level} sobre {topic_name}, {s}" for s in re.split(r"(?<=[.!?:;])\s+", reader_raw) if s)
+                    detail = " ".join(f"Para el nivel {level} sobre {topic_name}, {s}" for s in re.split(r"(?<=[.!?:;])\s+", detail_raw) if s)
+                    caption = " ".join(part for part in [
+                        f"En el nivel {level} de {topic_name}, este gr\u00e1fico de {role} ejecuta el paso {intent} con {', '.join(methods)}.",
+                        reader,
+                        detail,
+                        f"En el nivel {level} de {topic_name}, esta vista {role} de {case} sobre {intent} es evidencia descriptiva de la familia declarada y debe leerse con el denominador completo de episodios elegibles y el verificador independiente del efecto.",
+                    ] if part)
+                before_cell, after_cell = markdown_cell(before), markdown_cell(caption)
+                before_cell.setdefault("metadata", {}).setdefault("tags", []).append("neuraxis-figure-context")
+                after_cell.setdefault("metadata", {}).setdefault("tags", []).append("neuraxis-figure-context")
+                nb["cells"][index:index + 1] = [before_cell, cell, after_cell]
+                seen_readers.add(kind)
+                seen_details.add(detail_key)
+                updated += 1
+                index += 3
             if updated:
                 write_notebook(path, nb)
     return updated
 
 
 def ensure_reference_sections(root: Path) -> int:
-    """Restore the counterpart bibliography heading if one language lost its cell."""
+    """Ensure every declared scholarly source is linked in a real References section."""
     added = 0
+    titles = {
+        "https://arxiv.org/abs/1603.02754": "Chen and Guestrin (2016), XGBoost: A Scalable Tree Boosting System",
+        "https://arxiv.org/abs/1406.1078": "Cho et al. (2014), Learning Phrase Representations using RNN Encoder-Decoder for Statistical Machine Translation",
+        "https://arxiv.org/abs/1003.0146": "Li et al. (2010), A Contextual-Bandit Approach to Personalized News Article Recommendation",
+        "https://typesafe.ai/blog/introducing-system-one-models-and-jev": "Typesafe AI, Introducing System One Models and JEV",
+        "https://aclanthology.org/2025.acl-long.206/": "Zhang et al. (2025), Leveraging Dual Process Theory in Language Agent Framework for Real-time Simultaneous Human-AI Collaboration",
+        "https://arxiv.org/abs/1711.06892": "Callaway et al. (2018), Learning to Select Computations",
+        "https://proceedings.mlr.press/v119/mozannar20b.html": "Mozannar and Sontag (2020), Consistent Estimators for Learning to Defer to an Expert",
+        "https://doi.org/10.1016/j.neuron.2013.11.028": "Lee et al. (2014), Neural mechanisms for the integration of prior knowledge and sensory evidence",
+        "https://doi.org/10.1016/j.neuron.2014.10.039": "Murray et al. (2014), A hierarchy of intrinsic timescales across primate cortex",
+    }
     for lang in ("en", "es"):
-        other = "es" if lang == "en" else "en"
         heading = "## References" if lang == "en" else "## Referencias"
         for path in sorted((root / "notebooks" / lang).glob("*/*.ipynb")):
             nb = json.loads(path.read_text(encoding="utf-8"))
-            if any(cell.get("cell_type") == "markdown" and re.search(r"^## (?:References|Referencias)\s*$", source_of(cell), re.M) for cell in nb["cells"]):
-                continue
-            counterpart = root / "notebooks" / other / path.parent.name / path.name
-            if not counterpart.exists():
-                continue
-            other_nb = json.loads(counterpart.read_text(encoding="utf-8"))
-            citation = next((source_of(cell) for cell in other_nb["cells"]
-                             if cell.get("cell_type") == "markdown" and re.search(r"^## (?:References|Referencias)\s*$", source_of(cell), re.M)), None)
-            if citation is None:
-                continue
-            citation = re.sub(r"^## (?:References|Referencias)\s*$", heading, citation, count=1, flags=re.M)
-            nb["cells"].append(markdown_cell(citation))
-            write_notebook(path, nb)
-            added += 1
+            section = next((cell for cell in nb["cells"]
+                            if cell.get("cell_type") == "markdown"
+                            and re.search(r"^## (?:References|Referencias)\s*$", source_of(cell), re.M)), None)
+            created = section is None
+            if section is None:
+                section = markdown_cell(heading)
+                nb["cells"].append(section)
+                added += 1
+            current = source_of(section)
+            listed = {u.rstrip(".,;)").casefold() for u in re.findall(r"https?://[^\s)\]>]+", current)}
+            source_urls = nb.get("metadata", {}).get("caos", {}).get("sources", [])
+            missing = [url.rstrip(".,;") for url in source_urls if url.rstrip(".,;").casefold() not in listed]
+            if missing:
+                lines = [current.rstrip(), ""] if current.strip() else [heading, ""]
+                for url in missing:
+                    title = titles.get(url, f"Primary source ({urlsplit(url).netloc})")
+                    lines.append(f"- [{title}]({url})")
+                section["source"] = ("\n".join(lines).rstrip() + "\n").splitlines(keepends=True)
+                added += len(missing)
+            if missing or created:
+                write_notebook(path, nb)
     return added
+
+
+def repair_advanced_evidence_headings(root: Path) -> int:
+    """Replace numbered placeholder headings with the actual analysis question."""
+    labels = {
+        "en": {
+            1: "Audit the canonical episode index",
+            2: "Select matched C13 traces",
+            3: "Recompute verified completion rates",
+            4: "Compare outcomes across variants",
+            5: "Inspect the fitted routing threshold",
+            6: "Instantiate the released M11 policy",
+            7: "Execute M11 under the case contract",
+            8: "Create an independent M12 policy",
+            9: "Execute M12 on the matched case",
+            10: "Summarize the matched executions",
+        },
+        "es": {
+            1: "Auditar el índice canónico de episodios",
+            2: "Seleccionar trazas C13 emparejadas",
+            3: "Recalcular tasas de finalización verificadas",
+            4: "Comparar resultados entre variantes",
+            5: "Inspeccionar el umbral de enrutamiento ajustado",
+            6: "Construir la política M11 publicada",
+            7: "Ejecutar M11 bajo el contrato del caso",
+            8: "Crear una política M12 independiente",
+            9: "Ejecutar M12 en el caso emparejado",
+            10: "Resumir las ejecuciones emparejadas",
+        },
+    }
+    changed = 0
+    for lang in ("en", "es"):
+        path = root / "notebooks" / lang / "04-deliberation-allocation" / "04-resource-versioned-metacontrol.ipynb"
+        if not path.is_file():
+            continue
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        for cell in notebook["cells"]:
+            if cell.get("cell_type") != "markdown":
+                continue
+            source = source_of(cell)
+            match = re.match(r"(?m)^### (?:Evidence analysis|Análisis de evidencia) (\d+)\s*$", source)
+            if match:
+                number = int(match.group(1))
+                cell["source"] = source.replace(match.group(0), f"### {labels[lang][number]}", 1).splitlines(keepends=True)
+                changed += 1
+        if changed:
+            write_notebook(path, notebook)
+    return changed
+
+
+def repair_proposed_method_context(root: Path) -> int:
+    """Identify M12 as a separate proposed-controller illustration in both languages."""
+    changed = 0
+    text = {
+        "en": ("## Comparison\n\nPublished-method evidence is limited to M09, M10 and M11. The additional fresh M11/M12 matched run is a separate demonstration of the proposed controller; M12 is not a published method, and a single condition cannot establish an advantage."),
+        "es": ("## Comparación\n\nLa evidencia de métodos publicados se limita a M09, M10 y M11. La ejecución emparejada y nueva de M11/M12 es una demostración separada del controlador propuesto; M12 no es un método publicado y una sola condición no permite establecer una ventaja."),
+    }
+    for lang in ("en", "es"):
+        path = root / "notebooks" / lang / "04-deliberation-allocation" / "03-prior-methods-comparison.ipynb"
+        if not path.is_file():
+            continue
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        for cell in notebook.get("cells", []):
+            heading = r"(?m)^## Comparison\s*$" if lang == "en" else r"(?m)^## Comparaci[oó]n\s*$"
+            if cell.get("cell_type") != "markdown" or not re.search(heading, source_of(cell)):
+                continue
+            replacement = text[lang]
+            if source_of(cell).strip() != replacement:
+                cell["source"] = replacement.splitlines(keepends=True)
+                changed += 1
+        if changed:
+            write_notebook(path, notebook)
+    return changed
 
 
 def repair_method_step_prose(root: Path) -> int:
@@ -2783,14 +3146,17 @@ def repair_bilingual_cell_parity(root: Path) -> int:
     comparator_code = next((c for c in en["cells"] if c["cell_type"] == "code"
                             and source_of(c).startswith("# Execute the measured XGBoost policy on the identical case specification.")), None)
     if comparator_code:
-        existing = next((i for i, c in enumerate(es["cells"]) if c["cell_type"] == "code"
-                         and "state_art_policy = make_policy(\"M04\"" in source_of(c)), None)
-        if existing is not None:
-            es["cells"].pop(existing)
-        es_run = next((i for i, c in enumerate(es["cells"]) if c["cell_type"] == "code"
-                       and "secondary_result = run_episode" in source_of(c)), None)
-        if es_run is None:
-            raise ValueError("Spanish learned-policy comparison is missing the matched M04 execution anchor")
+        for existing in reversed(range(len(es["cells"]))):
+            cell = es["cells"][existing]
+            if cell["cell_type"] == "code" and 'state_art_policy = make_policy("M04"' in source_of(cell):
+                es["cells"].pop(existing)
+            elif (cell["cell_type"] == "markdown"
+                  and source_of(cell).startswith("### Ejecutar M04 bajo las mismas condiciones")):
+                es["cells"].pop(existing)
+        es_aggregate = next((i for i, c in enumerate(es["cells"]) if c["cell_type"] == "code"
+                             and "fresh_runs = {primary_id: primary_result" in source_of(c)), None)
+        if es_aggregate is None:
+            raise ValueError("Spanish learned-policy comparison is missing the matched aggregation anchor")
         title = markdown_cell(
             "### Ejecutar M04 bajo las mismas condiciones\n\nEsta llamada ejecuta la política M04 en C05 con la misma semilla nominal que las políticas comparadas. Se registra el resultado verificado por el oráculo y el tiempo observado, de modo que la comparación incluya una ejecución del producto y no solo valores publicados por terceros."
         )
@@ -2801,7 +3167,9 @@ def repair_bilingual_cell_parity(root: Path) -> int:
         ).splitlines(keepends=True)
         cloned["outputs"] = []
         cloned["execution_count"] = None
-        es["cells"][es_run + 1:es_run + 1] = [title, cloned]
+        # Keep the M04 comparator after the paired fast-policy aggregate, matching
+        # the English lesson's executable order and preserving bilingual cell gaps.
+        es["cells"][es_aggregate + 1:es_aggregate + 1] = [title, cloned]
         write_notebook(es_path, es)
         changes += 1
 
@@ -2867,7 +3235,7 @@ def repair_bilingual_cell_parity(root: Path) -> int:
                 "01-fast-event-control": "M01 and M02 share the file-effect guard and terminal-path checks. Compare stale-revision rejection and the final bytes before interpreting their matched C01 timing.",
                 "02-learned-action-policies": "M03 and M04 use the same C05 retry contract. Compare ranked actions with the observed HTTP response and the independently checked retry postcondition.",
                 "03-sequential-control": "M05 and M07 face the same C07 cancellation schedule. Separate request admission, acknowledgement, process exit and the terminal task condition in each trace.",
-                "04-deliberation-allocation": "M11 and M12 are compared on the same C13 planner-allocation case. Read completion with planner use and controller latency to assess the measured allocation tradeoff.",
+                "04-deliberation-allocation": "Read the hash-verified M09, M10 and M11 C13 records as published-method evidence. The fresh matched M11/M12 run is a separate proposed-controller demonstration; M12 is not a published method, and this one condition cannot establish an advantage.",
                 "05-evaluation-and-transfer": "M01 and M04 run on the same C01 trace. Keep this worked case apart from the held-out composition results and the complete core denominators.",
                 "06-ablation-and-export-parity": "M03 and M04 provide the matched C07 policy comparison. Interpret task completion separately from native-versus-reference score error.",
             },
@@ -2875,7 +3243,7 @@ def repair_bilingual_cell_parity(root: Path) -> int:
                 "01-fast-event-control": "M01 y M02 comparten las guardas del efecto de archivo y las comprobaciones del estado terminal. Compara el rechazo de revisiones obsoletas y los bytes finales antes de interpretar los tiempos emparejados de C01.",
                 "02-learned-action-policies": "M03 y M04 usan el mismo contrato de reintento C05. Compara las acciones ordenadas con la respuesta HTTP observada y la poscondición de reintento verificada independientemente.",
                 "03-sequential-control": "M05 y M07 afrontan la misma secuencia de cancelación C07. Separa la admisión de la solicitud, el acuse, la salida del proceso y la condición terminal de la tarea en cada traza.",
-                "04-deliberation-allocation": "M11 y M12 se comparan en el mismo caso C13 de asignación al planificador. Lee la finalización junto con el uso del planificador y la latencia para evaluar el intercambio medido.",
+                "04-deliberation-allocation": "Lee los registros C13 verificados por hash de M09, M10 y M11 como evidencia de métodos publicados. La ejecución nueva M11/M12 es una demostración separada del controlador propuesto; M12 no es un método publicado y esta condición no demuestra una ventaja.",
                 "05-evaluation-and-transfer": "M01 y M04 se ejecutan sobre la misma traza C01. Mantén este caso trabajado separado de los resultados de composiciones retenidas y de los denominadores centrales completos.",
                 "06-ablation-and-export-parity": "M03 y M04 proporcionan la comparación emparejada de políticas en C07. Interpreta la finalización por separado del error entre el puntaje nativo y su referencia.",
             },
@@ -3023,6 +3391,67 @@ def repair_bilingual_cell_parity(root: Path) -> int:
             nb["cells"][secondary + 1:secondary + 1] = [markdown_cell(description), code]
             write_notebook(path, nb)
             changes += 1
+
+    # Keep the sequential-cancellation level-3 comparator in the same order as
+    # its English counterpart. The legacy Spanish lesson placed M04 before the
+    # aggregate, leaving an unmatched markdown gap that the mirror normalizer
+    # cannot safely merge without discarding content.
+    en_path, en = load("en", "03-sequential-control", "03-prior-methods-comparison.ipynb")
+    es_path, es = load("es", "03-sequential-control", "03-prior-methods-comparison.ipynb")
+    for lang, notebook in (("en", en), ("es", es)):
+        aggregate_i = next((i for i, cell in enumerate(notebook["cells"])
+                            if cell["cell_type"] == "code"
+                            and "fresh_summary = aggregate([primary_result, secondary_result])" in source_of(cell)), None)
+        if aggregate_i is None:
+            raise ValueError(f"{lang} sequential comparison lacks its matched episode aggregation")
+        comparator_i = next((i for i, cell in enumerate(notebook["cells"])
+                             if cell["cell_type"] == "code"
+                             and 'state_art_policy = make_policy("M04"' in source_of(cell)), None)
+        if comparator_i is None:
+            explanation = (
+                "Execute M04 on the same C07 case, nominal variant and seed as M05/M07; this is one matched observation, not a benchmark rerun."
+                if lang == "en" else
+                "Ejecuta M04 en el mismo caso C07, variante nominal y semilla que M05/M07; es una observación emparejada, no una repetición del benchmark."
+            )
+            code_source = (
+                "# Run the trained XGBoost reference on the same C07 specification.\n"
+                "state_art_policy = make_policy(\"M04\", checkpoint_dir, planner=planner)\n"
+                "state_art_result = run_episode(state_art_policy, CaseSpec(sample_case, \"nominal\", seed))\n"
+                "print(\"M04 verified task success:\", state_art_result[\"metrics\"][\"task_success\"])\n"
+                if lang == "en" else
+                "# Ejecuta la referencia XGBoost entrenada con la misma especificación C07.\n"
+                "state_art_policy = make_policy(\"M04\", checkpoint_dir, planner=planner)\n"
+                "state_art_result = run_episode(state_art_policy, CaseSpec(sample_case, \"nominal\", seed))\n"
+                "print(\"Éxito de tarea verificado M04:\", state_art_result[\"metrics\"][\"task_success\"])\n"
+            )
+            notebook["cells"][aggregate_i + 1:aggregate_i + 1] = [
+                markdown_cell(explanation),
+                code_cell(code_source),
+            ]
+            changes += 1
+            comparator_i = aggregate_i + 2
+        aggregate_i = next(i for i, cell in enumerate(notebook["cells"])
+                           if cell["cell_type"] == "code"
+                           and "fresh_summary = aggregate([primary_result, secondary_result])" in source_of(cell))
+        comparator_i = next((i for i, cell in enumerate(notebook["cells"])
+                             if cell["cell_type"] == "code"
+                             and 'state_art_policy = make_policy("M04"' in source_of(cell)), None)
+        if aggregate_i is None or comparator_i is None:
+            raise ValueError("sequential comparison is missing its aggregate or M04 comparator")
+        if comparator_i < aggregate_i:
+            title_i = comparator_i - 1
+            if title_i < 0 or notebook["cells"][title_i]["cell_type"] != "markdown":
+                raise ValueError("sequential M04 comparator has no adjacent explanatory heading")
+            block = notebook["cells"][title_i:comparator_i + 1]
+            del notebook["cells"][title_i:comparator_i + 1]
+            aggregate_i = next(i for i, cell in enumerate(notebook["cells"])
+                               if cell["cell_type"] == "code"
+                               and ("fresh_runs = {primary_id: primary_result" in source_of(cell)
+                                    or "fresh_summary = aggregate([primary_result, secondary_result])" in source_of(cell)))
+            notebook["cells"][aggregate_i + 1:aggregate_i + 1] = block
+            changes += 1
+    write_notebook(en_path, en)
+    write_notebook(es_path, es)
     return changes
 
 
@@ -3039,6 +3468,8 @@ def main() -> int:
     removed = deduplicate_long_prose(args.root.resolve())
     explained = enrich_figure_explanations(args.root.resolve())
     parity = repair_bilingual_cell_parity(args.root.resolve())
+    advanced_headings = repair_advanced_evidence_headings(args.root.resolve())
+    proposed_context = repair_proposed_method_context(args.root.resolve())
     from align_notebook_mirrors import align_pair
     normalized = 0
     en_root = args.root.resolve() / "notebooks" / "en"
@@ -3046,7 +3477,7 @@ def main() -> int:
         es_path = args.root.resolve() / "notebooks" / "es" / en_path.relative_to(en_root)
         if es_path.is_file() and align_pair(en_path, es_path):
             normalized += 1
-    print(f"Rebuilt {total} bilingual notebook lessons, aligned method captions in {aligned} notebooks, removed {removed} copied long-prose occurrences, added {explained} chart explanations, restored {references} bibliographies, added {deepened} topic-specific method, sensitivity, comparison and own-data blocks, repaired {parity} EN/ES parity defects, and normalized {normalized} counterpart boundaries without discarding prose.")
+    print(f"Rebuilt {total} bilingual notebook lessons, aligned method captions in {aligned} notebooks, removed {removed} copied long-prose occurrences, added {explained} chart explanations, restored {references} bibliographic entries, added {deepened} topic-specific method, sensitivity, comparison and own-data blocks, repaired {parity} EN/ES parity defects, replaced {advanced_headings} numbered analysis headings, clarified {proposed_context} proposed-method comparison passages, and normalized {normalized} counterpart boundaries without discarding prose.")
     return 0
 
 

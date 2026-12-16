@@ -4,6 +4,8 @@ Use [matched investigations and fresh local execution](workbench/investigations.
 
 Read the [corrected scientific results](evaluation/corrected-results.md) for the full comparison and negative findings, and the [software design](design/SDD.md) for contracts and requirement gates.
 
+The prospective dynamic-control study is specified in [protocol NXR-DYN-001](evaluation/preregistered-dynamic-control-v1.md), with its machine-checked decision rules in [`dynamic-control-v1.json`](evaluation/preregistration/dynamic-control-v1.json). The pilot-only paired power planner and its receipt format are documented in that protocol and implemented by `scripts/plan_paired_power.py`. The study remains blocked from confirmatory generation until its authored scenarios, executable environment, methods, independent reviews, and source digests pass their gates.
+
 The [benchmark adequacy audit](evaluation/benchmark-adequacy.md) exposes the frozen core's state-machine ceiling and seed-invariant outcomes. The [event-response audit](evaluation/event-response-audit.md) scores action choice, event invariants and final goal verification separately across six frozen cases; the Benchmark page displays those source-bound counts apart from the core results.
 
 Use [operational tasks](workbench/operations.md) for the default real-file workflows and [the rebuild research](research/06-operational-rebuild.md) for their evidence boundaries.
@@ -18,4 +20,4 @@ The reusable engine's [runtime documentation](https://github.com/fsantibanezleal
 
 The current shell and template baselines, their product-specific adoption, and release verification boundaries are recorded in [release verification](release-verification.md), [the software design](design/SDD.md), and the repository [changelog](../CHANGELOG.md).
 
-The product-template implementation adds a [versioned contract catalog](contracts/catalog.md), generated [readiness report](../data/derived/readiness.json), and a detailed [architecture wiki](architecture/README.md). The [notebook guide](guides/09-reproduce-notebooks.md) explains how to rebuild, validate and run the bilingual source-bound analysis notebooks. Each adopted feature records its product-specific gate in its `validation.md` file.
+The product-template implementation adds a [versioned contract catalog](contracts/catalog.md), generated [readiness report](../data/derived/readiness.json), and a detailed [architecture wiki](architecture/README.md). The [notebook guide](guides/09-reproduce-notebooks.md) explains how to rebuild, validate and run the bilingual source-bound analysis notebooks; the [continuous validation guide](guides/10_continuous-validation.md) explains how hosted and local gates are selected. Each adopted feature records its product-specific gate in its `validation.md` file.

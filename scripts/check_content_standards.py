@@ -51,7 +51,9 @@ not exist, a malformed entry, or a path outside the repository. An absent allow 
 from __future__ import annotations
 
 import bisect
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import os
 import re
 import subprocess
 import sys
@@ -101,7 +103,18 @@ def control_name(cp: int) -> str:
 def tracked_files() -> list[str]:
     # -z: a path with a non-ASCII character is listed verbatim (without it git quotes the path and the file is never read)
     out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
-    return [p for p in out.stdout.decode("utf-8", errors="replace").split("\0") if p]
+    files = [p for p in out.stdout.decode("utf-8", errors="replace").split("\0") if p]
+    # On a content-only develop push, CI passes the exact changed paths. The
+    # allow-list is still validated in full, and every changed file is scanned.
+    changed_file = os.environ.get("CAOS_CI_CHANGED_FILES")
+    if changed_file:
+        selected = {
+            line.replace("\\", "/")
+            for line in Path(changed_file).read_text(encoding="utf-8").splitlines()
+            if line
+        }
+        files = [path for path in files if path in selected]
+    return files
 
 
 def digest(path: Path) -> str:
@@ -178,32 +191,40 @@ def scan_text(rel: str, text: str, standards: bool, controls: bool, tab_ok: bool
     return hits
 
 
+def scan_file(rel: str, allowed: dict[str, str]) -> tuple[list[str], int, str | None]:
+    """Read and scan one tracked file. Returns findings, skipped count and an allow-list problem."""
+    if rel in allowed:
+        if digest(ROOT / rel) == allowed[rel]:
+            return [], 1, None
+        return [], 0, (f"  {rel}  changed since it was pinned in {ALLOW_REL} (its content no longer has the listed SHA-256: "
+                       "restore the upstream text, or pin the new text's digest from its source)")
+
+    suffix = Path(rel).suffix.lower()
+    name = Path(rel).name.lower()
+    standards = suffix == "" or suffix in TEXT_SUFFIXES
+    controls = suffix not in BINARY_SUFFIXES
+    if not standards and not controls:
+        return [], 0, None
+    try:
+        text = (ROOT / rel).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return [], 0, None
+    tab_ok = suffix in TAB_SUFFIXES or name in TAB_NAMES
+    return scan_text(rel, text, standards and rel != SELF, controls, tab_ok), 0, None
+
+
 def main() -> int:
     hits: list[str] = []
     allowed, allow_problems = read_allow()
     skipped = 0
-    for rel in tracked_files():
-        if rel in allowed:
-            if digest(ROOT / rel) == allowed[rel]:
-                skipped += 1
-            else:
-                allow_problems.append(f"  {rel}  changed since it was pinned in {ALLOW_REL} (its content no longer has the listed SHA-256: "
-                                      "restore the upstream text, or pin the new text's digest from its source)")
-            continue
-        suffix = Path(rel).suffix.lower()
-        name = Path(rel).name.lower()
-        standards = suffix == "" or suffix in TEXT_SUFFIXES  # a file with no suffix is read when it decodes as UTF-8 text (below)
-        controls = suffix not in BINARY_SUFFIXES
-        if rel == SELF and not controls:
-            continue
-        if not standards and not controls:
-            continue
-        try:
-            text = (ROOT / rel).read_bytes().decode("utf-8")  # bytes, so no newline translation (read_text(newline=) needs 3.13)
-        except (OSError, UnicodeDecodeError):
-            continue
-        tab_ok = suffix in TAB_SUFFIXES or name in TAB_NAMES
-        hits.extend(scan_text(rel, text, standards and rel != SELF, controls, tab_ok))
+    files = tracked_files()
+    workers = min(8, max(2, os.cpu_count() or 2))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for file_hits, file_skipped, allow_problem in pool.map(lambda rel: scan_file(rel, allowed), files):
+            hits.extend(file_hits)
+            skipped += file_skipped
+            if allow_problem:
+                allow_problems.append(allow_problem)
 
     if allow_problems:
         print(f"::error::the content-standards allow file ({ALLOW_REL}) is not sound:")

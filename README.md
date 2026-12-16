@@ -13,7 +13,7 @@ Neuraxis exposes live decisions, candidate scores, exact resource state, effects
 | Web | [frontend](frontend/) | active | The six bilingual research routes and local operations workbench; [route guide](docs/workbench/workbench.md). |
 | API | [app](app/) | active | The authenticated local service and bounded native operations; [API behavior](docs/workbench/operations.md). |
 | Core pipelines | [data-pipeline](data-pipeline/) | active | Collection, training delegation, evaluation and artifact export; [pipeline guide](data-pipeline/README.md). |
-| Packages | [reflexmesh 0.1.2 on PyPI](https://pypi.org/project/reflexmesh/0.1.2/) | active | Native action broker and policy package consumed by Neuraxis; [engine repository](https://github.com/fsantibanezleal/reflexmesh). |
+| Packages | [reflexmesh 0.1.5 on PyPI](https://pypi.org/project/reflexmesh/0.1.5/) | active | Native action broker and policy package consumed by Neuraxis; [engine repository](https://github.com/fsantibanezleal/reflexmesh). |
 | Notebooks | [notebooks](notebooks/) | active | The [bilingual ordered research curriculum](notebooks/README.md) with package-backed replay and benchmark analysis. |
 | Data | [data](data/) | active | Frozen episodes, derived indexes and lineage manifests; [artifact contract](docs/contracts/catalog.md). |
 | Contracts | [docs/contracts](docs/contracts/) | active | Persisted schema catalog, version lock and readiness boundaries; [catalog](docs/contracts/catalog.md). |
@@ -53,7 +53,7 @@ The proposed contribution is persistent outcome-aware allocation of deliberation
 
 Read the [documentation index](docs/README.md), [architecture](docs/architecture.md), [scientific pipeline](data-pipeline/README.md), [case contracts](docs/cases.md), [methods](docs/frameworks.md), and [research dossiers](docs/research/README.md). Source code and authored content are Apache-2.0; external models and benchmarks retain their licenses.
 
-The [contract catalog](docs/contracts/catalog.md) defines persisted interfaces and the generated readiness report. Run `python scripts/check_product_gates.py --scope source` for source, contract, readiness and research artifact validation. Rebuild, inspect and execute the bilingual read-only notebooks with `python scripts/build_notebooks.py`, `python scripts/check_notebooks.py` and `python scripts/run_notebooks.py`. The selected hosting topology is documented in [deploy/TARGET](deploy/TARGET).
+The [contract catalog](docs/contracts/catalog.md) defines persisted interfaces and the generated readiness report. Run `python scripts/check_product_gates.py --scope source` for source, contract, readiness and research artifact validation. Rebuild, inspect and execute the bilingual read-only notebooks with `python scripts/build_notebooks.py`, `python scripts/check_notebooks.py` and `python scripts/run_notebooks.py`. The selected hosting topology is documented in [deploy/TARGET](deploy/TARGET). Hosted validation lanes and their release boundaries are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Resource-versioned outcome-aware metacontrol
 

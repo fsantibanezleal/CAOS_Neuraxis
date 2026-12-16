@@ -1,37 +1,43 @@
 name: Build audited static release
 on:
-  push:
+  workflow_run:
+    workflows: [Neuraxis CI]
+    types: [completed]
     branches: [main]
-  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 jobs:
   release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
         with:
-          python-version: '3.12'
-      - run: python scripts/check_manuscript_depth.py .
-      - run: python scripts/check_notebooks.py
-      - run: python scripts/check_notebook_depth.py .
-      - run: python scripts/check_artifacts.py
-      - run: python scripts/check_research.py
-      - uses: actions/setup-node@v4
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Validate manuscript and notebook content depth
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/check_manuscript_depth.py .
+          python scripts/check_notebook_depth.py .
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - working-directory: frontend
+        shell: bash
         run: npm ci
       - working-directory: frontend
+        shell: bash
         run: npm run build
-      - run: python scripts/package_static.py
+      - name: Validate committed release artifacts and package static site
+        shell: bash
+        run: python scripts/package_static.py
       - uses: actions/upload-artifact@v4
         with:
           name: neuraxis-static

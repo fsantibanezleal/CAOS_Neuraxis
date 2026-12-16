@@ -1,5 +1,5 @@
 # CAOS Neuraxis software design
-Date: 2026-11-22. Candidate display release: 0.02.023; deployment evidence is recorded separately.
+Date: 2026-12-12. Current deployed display release: 0.02.026; deployment evidence is recorded separately.
 
 ## Problem and non-goals
 Provide an inspectable software-control workbench, scientific explanation, complete measured comparison and authenticated local workspace operation. The public companion replays evidence; actual user tools run on the user's loopback service. A browser simulation is visibly labeled and never substituted for native effect evidence.
@@ -19,6 +19,7 @@ The detailed evidence, access limits and engineering inferences are persisted in
 - Allocation of computation is studied in [learning to select computations](https://arxiv.org/abs/1711.06892); cost-sensitive deferral is studied in [learning to defer](https://proceedings.mlr.press/v119/mozannar20b.html). Neither source implies that this product's fitted gate is useful.
 - Stateful tool and task evaluation have prior art in [ToolSandbox](https://arxiv.org/abs/2408.04682), [SWE-bench](https://arxiv.org/abs/2310.06770), and [tau2-bench](https://arxiv.org/abs/2506.07982). Neuraxis's selected local subsets are not full reproductions of those benchmarks.
 - Asynchronous result handling now has direct 2026 benchmark coverage in [Async-RBench](https://arxiv.org/abs/2610.32429), which separates event-response quality from final task success; [InterruptBench](https://arxiv.org/abs/2604.00892) evaluates additions, revisions and retractions during stateful web tasks. These works are prior art for the evaluation problem. They do not establish Neuraxis's performance or novelty.
+- The dynamic family design also reviews executable stateful task evaluation in [OSWorld](https://arxiv.org/abs/2404.07972), [tau-bench](https://arxiv.org/abs/2406.12045), [BFCL](https://proceedings.mlr.press/v267/patil25a.html), [AgentBench](https://proceedings.iclr.cc/paper_files/paper/2024/hash/e9df36b21ff4ee211a8b71ee8b7e9f57-Abstract-Conference.html), and nonstationary control in [R-BOCPD-UCRL2](https://proceedings.mlr.press/v232/alami23a.html). Their exact scope, reuse limits, synthetic-data policy and implementation tradeoffs are documented in [the dynamic evaluation design review](../research/08-dynamic-evaluation-design.md); no external benchmark result is transferred to Neuraxis.
 
 UNVERIFIED: current vendor documentation and independent reproduction of external benchmark results have not been re-audited for this release.
 
@@ -54,7 +55,7 @@ Every Python requirements file is exactly pinned. Frontend ranges are constraine
 | Product runtime | `pydantic` | `2.13.5` | pinned dependency | exact environment contract |
 | Product runtime | `pydantic-core` | `2.46.5` | pinned dependency | exact environment contract |
 | Product runtime | `pytest` | `9.0.3` | pinned dependency | exact environment contract |
-| Product runtime | `reflexmesh` | `0.1.2` | pinned dependency | exact environment contract |
+| Product runtime | `reflexmesh` | `0.1.5` | pinned dependency | exact environment contract |
 | Product runtime | `ruff` | `0.15.11` | pinned dependency | exact environment contract |
 | Product runtime | `sb3-contrib` | `2.9.2` | pinned dependency | exact environment contract |
 | Product runtime | `scikit-learn` | `1.9.1` | pinned dependency | exact environment contract |
@@ -111,11 +112,13 @@ The workspace local lane executes user-authored DAG recipes and displays actual 
 | M09 | sota | Deliberative language-model planner | A real model receives the current bounded candidate set; its selected action is independently admitted. | `docs/evaluation/corrected-results.md` |
 | M10 | sota | Fixed asynchronous delegation | Request, acceptance, rejection and unused completion are recorded. | `docs/evaluation/corrected-results.md` |
 | M11 | sota | Cost-sensitive learned deferral gate | Paired executed incremental utility fits a calibrated gate with separate threshold selection. | `docs/evaluation/corrected-results.md` |
-| BS-1 | beyond | M12: resource-versioned, outcome-aware metacontrol | Recurrent/effect preference, surprise response and learned allocation execute; compare against matched baselines and four component ablations. | `docs/evaluation/corrected-results.md` |
+| BS-1 | beyond | M12: resource-versioned, outcome-aware metacontrol | Compare the full M12 method and four component ablations against matched baselines, including the published PlanFence reference arm, on disjoint dynamic workflow families. | `docs/evaluation/corrected-results.md`; prospective protocol `docs/evaluation/preregistered-dynamic-control-v1.md` |
 The app exposes the full ladder with method-specific evidence and limitations. Acceptance requires canonical results for every method and replay of a hash-verified trace, not just an attractive method selector.
 
 ## Beyond the state of the art
 - **BS-1 (M12), resource-versioned, outcome-aware metacontrol.** The proposal combines persistent causal/effect state, observed resource revisions, stale-proposal invalidation, and computation allocation that includes planner outcome and delay. Its falsifiable hypothesis is that, under a fixed deliberation budget and independently verified software postconditions, this stateful controller improves the success/cost frontier over a competent guarded controller and asynchronous planner baselines without admitting stale or unauthorized effects. Evaluate on disjoint task families with paired outcomes, resource changes during pending plans, explicit planner failures, and component ablations. The existing frozen evidence does not support that hypothesis: M12 solves 1,160/1,200 core episodes while exact M01 solves 1,200/1,200; the fitted allocation gate selects never-defer; all four ablations preserve task success; and the reported transfer comparisons do not establish a consistent advantage. BS-1 is therefore a proposed method with a negative/partial result, not a claim of demonstrated superiority, biological equivalence, or general intelligence.
+
+The dependency-scoped validation primitive alone is an engineering adaptation, not the BS-1 contribution: PlanFence already publishes exact derivation-frontier validation with one replan and fail-closed behavior. The candidate distinction tested by NXR-DYN-001 is M12's outcome-aware allocation of additional computation under a common safety gate. The experiment must establish that it changes verified outcomes or the measured success/latency/cost frontier against PlanFence and the strongest validation-selected controller; otherwise the proposed method remains negative or partial and the product continues the method search.
 
 ## Cases
 The twenty [case contracts](../cases/cases.md) cover files, builds, HTTP, processes, dependencies, conflicts, planners, untrusted text and crash recovery. Each has six variants and ten core seeds per method. Export rejects missing cells. The independent structural-transfer and ablation results remain separately labeled in the scientific report.
@@ -150,7 +153,9 @@ Reject incomplete matrices, wrong run identities, hash drift, tokenless effects,
 | V6 | Does the proposed controller improve success on core and transfer tasks? | Core: M01 1,200/1,200 and M12 1,160/1,200; transfer: M04 24/24 and M12 21/24; lanes stay separate | Paired outcome comparison on episode counts, with sample sizes and no unsupported uncertainty band | Select a method and move between core and transfer evidence | Both comparisons and the interpretation share the selected method | `/story/decision` stage |
 
 ## Requirements
-Feature convergence lives under [features](features/). Scientific conclusions are in [corrected results](../evaluation/corrected-results.md).
+Feature convergence lives under [features](features/). Scientific conclusions are in [corrected results](../evaluation/corrected-results.md). The prospective NXR-DYN-001 protocol and fail-closed randomized test-spec generator are recorded in [its protocol](../evaluation/preregistered-dynamic-control-v1.md). The product-owned dynamic runner contract and its process boundary are documented in [dynamic episode execution](../evaluation/dynamic-runner.md). The 32-entry synthetic family registry and balanced pilot scenario-spec generator are documented in [the family registry](../evaluation/dynamic-families.md); they do not execute task effects or produce pilot evidence. Executable domain environments, effect-level postcondition verifiers, independent family review, the power receipt, external protocol reviews, a validated candidate comparison, and confirmatory execution remain blocked.
+
+The dynamic runner consumes externally authored family schedules and does not create pilot or held-out episodes. Policies receive serialized observations through a spawned worker; evaluator truth remains in the parent process and does not cross the JSON IPC boundary. This is not an OS sandbox. Each action still crosses the Reflexmesh native runtime. Hash-bound records include the common schedule/budget, effect receipts, verifier output, failures, latency, and sampled process-tree RSS on supported Windows and Linux hosts. The opt-in `synthetic-exposure-capture/1.0.0` sidecar records only ordered atomic resource writes emitted by the simulator adapter; it leaves the episode schema unchanged and is explicitly excluded from training and pilot datasets. The available one-action measurements are engineering-only; representative multi-step family measurements remain necessary before production capacity can be fixed. Authored split-disjoint workflow families, pilot evidence, independent review, power-derived sample size and confirmatory execution remain blocked.
 
 ## Adoption and migration history
 Release 0.02.009 adopts the published CAOS App Shell 0.19.1 and the tagged CAOS Product Template 0.11.000 baseline. The root route is an executive introduction; `/app` is the bounded operations workbench. Scientific pages retain direct routes. Shell `DocSection` scopes references to the open section, and the standalone bibliography tab has been removed. Calibration and risk-coverage plots use the shell interactive chart so keyboard navigation, zoom/pan, a readable data table, localized axes and a named chart are available. The executive view summarizes canonical measurements without claiming general intelligence or unsupported superiority. Route-level imports keep research, operations and benchmark code out of the initial route; the shell, React and math runtimes are split into shared vendor chunks.
@@ -182,11 +187,13 @@ traces remain immutable evidence, not substitutes for executed methods. The shel
 Neuraxis `/` document route and `/app` surface route. The candidate does not claim that UI or scientific design has user
 acceptance until the live surfaces are reviewed by Felipe.
 
-### Current base adoption candidate
+### Current deployed baseline
 
-Issue #124 updates the product to CAOS Product Template 0.15.017 and shared shell 0.26.4. The candidate must carry the
-template's current manuscript, notebook and decoded-content guards, including bilingual evidence for any unquantified
-executive cause. The existing executive brief uses measured numeric weights, so adoption must preserve those values and
-their existing validation. The live benchmark gate currently fails document traversal and section-content checks; this
-candidate remains unvalidated until the affected routes pass the complete installed-shell gate and the exact deployed
-source is independently verified. Manuscript publication retains its separate independent-reader gate.
+Release 0.02.026 is the deployed baseline. It adopts CAOS Product Template 0.15.017 and shared shell 0.26.4. The release
+receipt [`docs/validation/0.02.026/release.json`](../validation/0.02.026/release.json) records the exact deployed
+commit and static archive digest, passing task/develop/main workflows, HTTPS and the production shell gate over 1,789
+measured states with zero failures and zero waivers. The gate covers the live `/` document route, `/app` surface route,
+all scientific and story routes, both languages, and the required viewport/theme/focus conditions. This evidence closes
+the former candidate's source and live-gate verification gap; it does not substitute for an independent reader's review
+of manuscripts or notebooks, nor does it authorize a new scientific claim. The 0.02.026 release receipt records that
+methods, data, and results are unchanged from 0.02.023.
