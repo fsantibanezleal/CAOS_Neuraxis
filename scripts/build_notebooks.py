@@ -13,7 +13,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKPOINT_RELEASE = json.loads((ROOT / "product.json").read_text(encoding="utf-8"))["model_artifacts"]["checkpoint_release"]
-PACKAGES = ["reflexmesh==0.1.4", "numpy==2.4.6", "matplotlib==3.11.2", "torch==2.14.1", "joblib==1.6.0", "gymnasium==1.4.0", "scikit-learn==1.9.1", "stable-baselines3==2.9.2", "sb3-contrib==2.9.2"]
+
+
+def notebook_packages() -> list[str]:
+    """Use the notebook requirements file as the single package-pin source."""
+    requirements = ROOT / "notebooks" / "requirements.txt"
+    return [
+        line.strip()
+        for line in requirements.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+
+
+PACKAGES = notebook_packages()
 SOURCES = {
     "jev": "https://typesafe.ai/blog/introducing-system-one-models-and-jev",
     "lee": "https://doi.org/10.1016/j.neuron.2013.11.028",
