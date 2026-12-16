@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-16",
+  "version": "0.02.030",
+  "task_pull_requests": [
+    209,
+    210
+  ],
+  "promotion_pull_request": 211,
+  "deployed_app_commit": "9d6026490481badf7f653f3f4fe07b9af269805b",
+  "static_release": "9d6026490481-2d957a784c94",
+  "static_archive_sha256": "2d957a784c94c7a093b9620cc189fef383d46248b74b75617810d5fd0de99c9f",
+  "static_manifest_sha256": "bb971231424797c38498bdcf89d6421a769dddbd642d1be6d88b45ac0cb97645",
+  "static_manifest_files": 16072,
+  "hosted_checks": {
+    "develop_ci": 49873222697,
+    "main_ci": 49873613090,
+    "audited_static_release_build": 49873689927,
+    "conclusion": "success"
+  },
+  "local_delta_checks": {
+    "executive_source_version_test": "2 passed",
+    "ci_scope_tests": "8 passed",
+    "formatting": "passed",
+    "version_coherence": "passed",
+    "readiness": "passed"
+  },
+  "live_evidence": {
+    "base": "https://neuraxis.ml.fasl-work.com",
+    "manifest_commit": "9d6026490481badf7f653f3f4fe07b9af269805b",
+    "manifest_version": "0.02.030",
+    "manifest_files": 16072,
+    "https_tls_verified": true,
+    "routes": {
+      "/": 200,
+      "/introduction": 200,
+      "/release.json": 200
+    },
+    "introduction_bundle": "/assets/index-CDm6u6Nt.js",
+    "citation_check": {
+      "contains": "Neuraxis release 0.02.030",
+      "excludes": "release 0.02.011"
+    },
+    "operations_engine": "reflexmesh 0.1.5"
+  },
+  "scientific_scope": {
+    "methods_changed": false,
+    "data_changed": false,
+    "results_changed": false,
+    "core_result": "M12 1160/1200, M01 1200/1200, unchanged",
+    "manuscripts_published_to_zenodo": false,
+    "publication_reason": "No manuscript or scientific result changed in this release."
+  },
+  "release_note": "Corrects the bilingual executive benchmark source note and selective frontend CI inputs. No scientific result changed."
+}
