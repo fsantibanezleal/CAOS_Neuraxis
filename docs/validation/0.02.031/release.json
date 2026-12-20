@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-20",
+  "version": "0.02.031",
+  "task_pull_requests": [
+    219,
+    220,
+    222,
+    224
+  ],
+  "promotion_pull_request": 225,
+  "deployed_app_commit": "c0e8ad0f97b30f80ed47b4aa6675ec5247e17cec",
+  "static_release": "c0e8ad0f97b3-db70616dfa97",
+  "static_archive_sha256": "db70616dfa9717d0833f776975e9ae4053c880f3ba9046c7952a6553b6a37b3c",
+  "static_manifest_sha256": "d333bebacfe334a7dad11cfcf7e099dd50a464eefde6377871222346626ec526",
+  "static_manifest_files": 16072,
+  "hosted_checks": {
+    "develop_ci": [
+      50691247752,
+      50691479699
+    ],
+    "main_ci": 50691974237,
+    "audited_static_release_build": 50692042494,
+    "conclusion": "success"
+  },
+  "local_checks": {
+    "source_gate": "passed",
+    "contract_and_adversarial_tests": "passed",
+    "readiness_version": "0.02.031",
+    "notebooks": {
+      "count": 38,
+      "fresh_kernel_execution": "passed",
+      "check_only_freshness": "passed",
+      "notebook_depth": "passed",
+      "notebook_quality": "passed"
+    },
+    "research_and_artifact_validators": "passed",
+    "complete_python_test_suite": "passed, 3 skipped",
+    "frontend_formatting": "passed",
+    "frontend_tests": "43 passed",
+    "frontend_production_build": "passed",
+    "audited_static_package": "passed"
+  },
+  "live_evidence": {
+    "base": "https://neuraxis.ml.fasl-work.com",
+    "manifest_commit": "c0e8ad0f97b30f80ed47b4aa6675ec5247e17cec",
+    "manifest_version": "0.02.031",
+    "manifest_files": 16072,
+    "verified_file_digests": 22,
+    "https_tls_verified": true,
+    "routes": {
+      "/": 200,
+      "/introduction": 200,
+      "/methodology": 200,
+      "/implementation": 200,
+      "/experiments": 200,
+      "/benchmark": 200
+    },
+    "shell_gate": {
+      "measured_states": 1789,
+      "failures": 0,
+      "waivers": 0
+    },
+    "scientific_content_gate": {
+      "checks": 304,
+      "errors": 0
+    },
+    "executive_source_version": "0.02.031"
+  },
+  "software_publication": {
+    "github_release": "https://github.com/fsantibanezleal/CAOS_Neuraxis/releases/tag/v0.02.031",
+    "zenodo_version_doi": "10.5281/zenodo.25466423",
+    "zenodo_concept_doi": "10.5281/zenodo.23884011",
+    "single_concept_verified": true
+  },
+  "manuscripts": {
+    "technical_report_doi": "10.5281/zenodo.25292225",
+    "proposed_method_doi": "10.5281/zenodo.25292027",
+    "republished": false,
+    "reason": "No manuscript text, method, data source, result, or scientific conclusion changed."
+  },
+  "scientific_scope": {
+    "methods_changed": false,
+    "data_changed": false,
+    "results_changed": false,
+    "core_result": "M12 1160/1200, M01 1200/1200, unchanged"
+  },
+  "release_note": "Meets the notebook content bar in both languages, binds readiness to 0.02.031, normalizes stable notebook cell identifiers, and keeps the executive benchmark-source citation current. No scientific result changed."
+}
