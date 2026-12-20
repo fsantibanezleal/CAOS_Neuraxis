@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.02.031] - 2026-12-16
+
+- Deepen the bilingual notebook lessons to meet the current CAOS content bar, preserve rendered evidence, and make the safe additive notebook update the default.
+
 ## [0.02.030] - 2026-12-16
 
 - Correct the bilingual executive benchmark citation so it names the release that contains the evidence, and add a version-bound regression test.
