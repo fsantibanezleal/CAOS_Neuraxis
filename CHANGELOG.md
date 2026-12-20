@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.02.031] - 2026-12-16
+## [0.02.031] - 2026-12-20
 
 - Deepen the bilingual notebook lessons to meet the current CAOS content bar, preserve rendered evidence, and make the safe additive notebook update the default.
 
