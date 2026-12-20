@@ -70,3 +70,18 @@ def test_comparison_additions_are_distinct_from_methods_lessons() -> None:
         for language, prose in languages.items():
             assert prose not in LESSONS.DEPTH_INTERPRETATION[topic][language]
             assert len(prose.split()) >= 80
+
+
+def test_cli_defaults_to_the_non_rebuilding_additive_path(monkeypatch, tmp_path: Path) -> None:
+    calls = []
+    monkeypatch.setattr(LESSONS, "append_depth_complements", lambda root: calls.append(("add", root)) or 0)
+    monkeypatch.setattr(LESSONS, "complete", lambda root: calls.append(("rebuild", root)) or 0)
+
+    assert LESSONS.main([str(tmp_path)]) == 0
+    assert calls == [("add", tmp_path.resolve())]
+
+
+def test_spanish_c01_extension_uses_specific_resource_version_language() -> None:
+    prose = LESSONS.DEPTH_INTERPRETATION["01-fast-event-control"]["es"]
+    assert "una versión del recurso" in prose
+    assert "fixture" not in prose.casefold()

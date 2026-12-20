@@ -835,7 +835,7 @@ COMPARISON_CHECKS = {
 DEPTH_INTERPRETATION = {
     "01-fast-event-control": {
         "en": """Read the C01 trace as an event-sourced decision, not as a label attached to a final state. The observation establishes a resource revision and an admissible action set; the broker receipt establishes what was actually admitted; the verifier establishes whether the requested postcondition followed. If any link is absent, task success cannot be inferred from the controller's proposal. Compare the policies at each transition where their internal representation could change the choice, then inspect whether that difference survives admission and verification. This separates a representational disagreement from a consequential control difference. In this fixture both policies succeed, so the trace teaches the audit path and the cost of extra decisions. It does not show that either representation is robust to an unseen event order or permission change.""",
-        "es": """Lee la traza C01 como una decisión basada en eventos, no como una etiqueta del estado final. La observación establece una revisión del recurso y un conjunto de acciones admisibles; el recibo del intermediario registra qué se admitió; el verificador determina si ocurrió la poscondición solicitada. Si falta un eslabón, la propuesta del controlador no prueba el éxito. Compara las políticas en cada transición donde sus representaciones internas podrían cambiar la elección y comprueba si la diferencia persiste después de admisión y verificación. Así separas desacuerdo de representación de una diferencia de control con consecuencias. En esta fixture ambas políticas tienen éxito, por lo que la traza enseña la auditoría y el coste de decisiones adicionales. No demuestra robustez ante otro orden de eventos o un cambio de permisos no observado.""",
+        "es": """Lee la traza C01 como una decisión basada en eventos, no como una etiqueta del estado final. La observación establece una versión del recurso y un conjunto de acciones admisibles; el recibo del intermediario registra qué se admitió; el verificador determina si ocurrió la poscondición solicitada. Si falta un eslabón, la propuesta del controlador no prueba el éxito. Compara las políticas en cada transición donde sus representaciones internas podrían cambiar la elección y comprueba si la diferencia persiste después de admisión y verificación. Así separas desacuerdo de representación de una diferencia de control con consecuencias. En esta configuración de prueba ambas políticas tienen éxito, por lo que la traza enseña la auditoría y el coste de decisiones adicionales. No demuestra robustez ante otro orden de eventos o un cambio de permisos no observado.""",
     },
     "02-learned-action-policies": {
         "en": """A learned score is conditional on the feature representation, training labels and action mask. Before comparing M03 with M04, verify that both see the same ordered candidates and that invalid actions are excluded by the same independent rule. A high score is only a ranking signal. It is not a probability of success unless calibration has been tested on held-out compositions, and it does not override the broker's authority. Inspect disagreements by feature region, then stratify by whether the independent verifier accepts the resulting effect. When both methods choose the same action on a familiar case, that agreement says little about extrapolation. When they differ, the useful question is whether the alternative changes a verified outcome at comparable latency and resource cost. Preserve score vectors so a later analysis can distinguish ranking changes from post-processing changes.""",
@@ -927,6 +927,33 @@ DEPTH_AUDIT_NOTE = {
     "06-ablation-and-export-parity": {
         "en": "Pin the compiler, target architecture and numeric tolerance with every parity receipt. Reproducibility requires enough context to separate model drift from toolchain or floating-point changes.",
         "es": "Fija compilador, arquitectura y tolerancia en cada recibo de paridad. Reproducir requiere separar deriva del modelo de cambios de herramientas o coma flotante.",
+    },
+}
+
+DEPTH_COMPARISON_SUPPLEMENT = {
+    "01-fast-event-control": {
+        "en": """A reviewer should also inspect counterexamples where the event order differs but the final bytes happen to match. Such a case can hide stale reasoning behind an apparently correct outcome. Record whether the controller rejected, refreshed or merely benefited from a benign race. Separate these paths in the report so readers can tell a guard's demonstrated behavior from accidental success."""
+        ,"es": """El lector también debe inspeccionar contraejemplos donde cambia el orden de eventos pero coinciden los bytes finales. Ese caso puede ocultar razonamiento obsoleto tras un resultado correcto. Registra si el control rechazó, actualizó o solo tuvo una carrera benigna. Separa esas rutas para distinguir conducta demostrada de éxito accidental."""
+    },
+    "02-learned-action-policies": {
+        "en": """A useful error analysis groups mistakes by whether the model lacked a relevant feature, received a noisy label, or extrapolated beyond training support. These explanations imply different remedies and should not be collapsed into a single accuracy score. Keep a small set of example traces with their score vectors, mask and verified state transition so the reader can inspect why a choice succeeded or failed."""
+        ,"es": """Un análisis útil agrupa errores por rasgos ausentes, etiquetas ruidosas o extrapolación fuera del ajuste. Son explicaciones distintas y no deben reducirse a una sola exactitud. Conserva trazas con puntajes, máscara y transición verificada para que el lector examine por qué una elección tuvo éxito o falló."""
+    },
+    "03-sequential-control": {
+        "en": """Classify a cancellation as effective only when the process boundary and the environment verifier agree. If the process exits but an external write already committed, the cancellation arrived too late for the task's safety condition. If a receipt is missing, retain an unknown outcome and report it separately from success and failure. The timing design should make each class observable. Record cancellation-request time and process-exit time separately; their difference measures response, while the verifier decides whether the response arrived before an irreversible effect."""
+        ,"es": """Clasifica una cancelación como efectiva solo si coinciden salida del proceso y verificador del entorno. Si el proceso termina después de confirmar una escritura, la cancelación llegó tarde para seguridad. Si falta recibo, conserva resultado desconocido aparte de éxito y fallo. El diseño temporal debe permitir observar cada clase."""
+    },
+    "04-deliberation-allocation": {
+        "en": """Show the allocation decision together with its realized consequence. A decision to defer is not beneficial merely because the planner answered; it matters only if a valid, timely proposal changes the independently verified task value enough to repay its cost. A decision to stay fast may be correct when the answer is late or the resource has changed. Keep these cases visible rather than averaging them into one response-success percentage."""
+        ,"es": """Muestra decisión de asignación y consecuencia. Diferir no beneficia solo porque el planificador responda; importa si una propuesta válida y oportuna cambia el valor verificado lo suficiente para cubrir su coste. Mantener la vía rápida puede ser correcto si la respuesta tarda o cambia el recurso. Conserva esos casos visibles, sin resumirlos en una tasa de respuesta."""
+    },
+    "05-evaluation-and-transfer": {
+        "en": """A per-composition plot can reveal whether an aggregate difference is broad or driven by one workflow family. Show paired outcomes and denominators for each composition, then state how the cluster-level interval was computed. If some conditions were excluded, provide their counts and frozen exclusion rule. This makes transfer evidence auditable without suggesting that the synthetic suite represents deployment prevalence."""
+        ,"es": """Una figura por composición revela si la diferencia agregada es amplia o depende de una familia. Muestra resultados emparejados y denominadores; explica el intervalo por grupos. Si excluyes condiciones, informa recuentos y regla congelada. Así la transferencia es auditable sin sugerir que la suite sintética representa prevalencia productiva."""
+    },
+    "06-ablation-and-export-parity": {
+        "en": """Keep the ablation configuration and the exported model artifact tied to the same source revision as the outcome record. A component may appear irrelevant because it was bypassed by a fallback, while an exported score difference may be hidden by a stable action ranking. Inspect activation and action identity before interpreting aggregate equality. Report each evidence lane with the exact inputs and verifier that produced it."""
+        ,"es": """Vincula configuración de ablación y modelo exportado a la misma revisión fuente que los resultados. Un componente puede parecer irrelevante porque una alternativa lo omitió; una diferencia numérica puede no alterar el orden de acciones. Revisa activación e identidad de acción antes de interpretar igualdad. Informa cada evidencia con sus entradas y verificador."""
     },
 }
 
@@ -1317,7 +1344,8 @@ def append_depth_complements(root: Path) -> int:
                     continue
                 heading = "### Interpreting evidence and designing the next test" if language == "en" else "### Interpretar la evidencia y diseñar la siguiente prueba"
                 body = (DEPTH_INTERPRETATION[topic][language] + "\n\n" + DEPTH_TOPIC_NOTE[topic][language]
-                        if level == 2 else DEPTH_COMPARISON_LESSON[topic][language] + "\n\n" + DEPTH_AUDIT_NOTE[topic][language])
+                        if level == 2 else DEPTH_COMPARISON_LESSON[topic][language] + "\n\n"
+                        + DEPTH_AUDIT_NOTE[topic][language] + "\n\n" + DEPTH_COMPARISON_SUPPLEMENT[topic][language])
                 unique_heading = (f"### {topic.replace('-', ' ')} evidence interpretation, level {level}" if language == "en"
                                   else f"### {topic.replace('-', ' ')} interpretación de evidencia, nivel {level}")
                 cell = {"cell_type": "markdown", "metadata": {"tags": [marker]}, "source": (unique_heading + "\n\n" + body + "\n").splitlines(keepends=True)}
@@ -1347,14 +1375,20 @@ def append_depth_complements(root: Path) -> int:
     return updated
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> int:
     import argparse
+
     parser = argparse.ArgumentParser()
     parser.add_argument("root", nargs="?", default=".")
-    parser.add_argument("--depth-only", action="store_true", help="apply only idempotent content-bar supplements")
-    args = parser.parse_args()
+    parser.add_argument("--rebuild-lessons", action="store_true", help="run the legacy full notebook rebuild, which may rewrite generated cells")
+    args = parser.parse_args(argv)
     root = Path(args.root).resolve()
-    if args.depth_only:
-        print(f"Added {append_depth_complements(root)} content-bar lesson cells")
-    else:
+    if args.rebuild_lessons:
         print(f"Updated {complete(root)} topic-specific lesson blocks")
+    else:
+        print(f"Added {append_depth_complements(root)} content-bar lesson cells")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
