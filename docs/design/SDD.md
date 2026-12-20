@@ -189,7 +189,7 @@ acceptance until the live surfaces are reviewed by Felipe.
 
 ### Current deployed baseline
 
-Release 0.02.030 is deployed at the product subdomain. It adopts Reflexmesh 0.1.5 across runtime, operations, notebook
+Release 0.02.031 is now deployed at the product subdomain. It retains Reflexmesh 0.1.5 across runtime, operations, notebook
 and deployment environments, and refreshes all 38 bilingual notebooks against the published wheel. The source-bound
 receipt [`docs/validation/0.02.030/release.json`](../validation/0.02.030/release.json) records the static archive and
 manifest digests, successful develop and main checks, HTTPS deployment, live routes, and operations package version.
@@ -197,3 +197,8 @@ The prior full live shell and content/tab audits remain valid because this relea
 and release records only. Methods, data and measured results remain unchanged from the application release. The report
 and method manuscript have since been published as v0.02.030 and v0.03. Manuscript and notebook acceptance remains
 tracked in issue #120 until its independent review and complete user-facing evidence review are recorded.
+
+Release 0.02.031 adds depth to the bilingual notebook lessons, canonical readiness metadata for the current release,
+stable identifiers for notebook cells, and current bilingual executive source attribution. Its release receipt is
+[`docs/validation/0.02.031/release.json`](../validation/0.02.031/release.json). No research method, data source,
+benchmark result, or conclusion changed.
