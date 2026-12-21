@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select the frontend build and text-scan scope for lightweight hosted CI.
+"""Select the frontend and static-release build and text-scan scope for hosted CI.
 
 Product suites, notebook execution and scientific qualification run locally.
 The main release packager validates the committed artifact matrix once. Unknown
@@ -17,20 +17,23 @@ FRONTEND_INPUTS = {"VERSION", "product.json"}
 
 def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
     if force_full or not paths:
-        return {"full": True, "content": False, "frontend": False, "scan_all": True}
+        return {"full": True, "content": False, "frontend": False, "release": True, "scan_all": True}
     content = False
     frontend = False
     full = False
+    release = False
     for raw in paths:
         if "\n" in raw or "\r" in raw:
-            return {"full": True, "content": False, "frontend": False, "scan_all": True}
+            return {"full": True, "content": False, "frontend": False, "release": True, "scan_all": True}
         path = raw.replace("\\", "/")
         if path.startswith("./"):
             path = path[2:]
         if path.startswith("docs/design/"):
-            return {"full": True, "content": False, "frontend": False, "scan_all": False}
+            full = True
+            continue
         if path.lower().endswith(".svg") and not path.startswith("frontend/"):
-            return {"full": True, "content": False, "frontend": False, "scan_all": False}
+            full = True
+            continue
         if path in CONTENT_FILES or path.startswith(("docs/", "manuscripts/", "notebooks/")):
             content = True
         elif path.startswith("frontend/"):
@@ -44,7 +47,14 @@ def classify(paths: list[str], force_full: bool = False) -> dict[str, bool]:
             frontend = True
         else:
             full = True
-    return {"full": full, "content": content, "frontend": frontend, "scan_all": False}
+            release = True
+    return {
+        "full": full,
+        "content": content,
+        "frontend": frontend,
+        "release": release or frontend,
+        "scan_all": False,
+    }
 
 
 def changed_paths(base: str, head: str, root: Path) -> list[str] | None:
@@ -79,6 +89,7 @@ def main() -> int:
                 output.write(f"{key}={'true' if value else 'false'}\n")
     print("CI scope: " + ("full" if scope["full"] else ", ".join(k for k in ("content", "frontend") if scope[k])))
     print("Repository-wide text scans: " + ("all tracked files" if scope["scan_all"] else "changed files"))
+    print("Static release build: " + ("required" if scope["release"] else "skipped"))
     if paths is None:
         print("Base/head diff unavailable or manual dispatch; selecting full validation.")
     else:
