@@ -16,6 +16,7 @@ def test_content_changes_select_documentation_gates_only():
         "full": False,
         "content": True,
         "frontend": False,
+        "release": False,
         "scan_all": False,
     }
 
@@ -25,6 +26,7 @@ def test_root_project_documentation_selects_content_gates():
         "full": False,
         "content": True,
         "frontend": False,
+        "release": False,
         "scan_all": False,
     }
 
@@ -34,6 +36,7 @@ def test_frontend_changes_select_frontend_gates_only():
         "full": False,
         "content": False,
         "frontend": True,
+        "release": True,
         "scan_all": False,
     }
 
@@ -43,12 +46,14 @@ def test_frontend_svg_uses_frontend_lane_but_other_svgs_use_full_lane():
         "full": False,
         "content": False,
         "frontend": True,
+        "release": True,
         "scan_all": False,
     }
     assert ci_scope.classify(["docs/architecture/system.svg"]) == {
         "full": True,
         "content": False,
         "frontend": False,
+        "release": False,
         "scan_all": False,
     }
 
@@ -60,12 +65,14 @@ def test_frontend_build_inputs_select_the_frontend_lane():
         "full": False,
         "content": True,
         "frontend": True,
+        "release": True,
         "scan_all": False,
     }
     assert ci_scope.classify(["scripts/ci_scope.py", "tests/test_ci_scope.py"]) == {
         "full": True,
         "content": False,
         "frontend": True,
+        "release": True,
         "scan_all": False,
     }
 
@@ -75,32 +82,55 @@ def test_mixed_content_and_frontend_changes_select_both_lanes():
         "full": False,
         "content": True,
         "frontend": True,
+        "release": True,
+        "scan_all": False,
+    }
+    assert ci_scope.classify(["docs/design/SDD.md", "frontend/src/app.tsx"]) == {
+        "full": True,
+        "content": False,
+        "frontend": True,
+        "release": True,
         "scan_all": False,
     }
 
 
 def test_unknown_or_empty_change_set_fails_closed():
-    expected = {"full": True, "content": False, "frontend": False, "scan_all": False}
+    expected = {"full": True, "content": False, "frontend": False, "release": True, "scan_all": False}
     assert ci_scope.classify(["unknown/new-file.txt"]) == expected
     assert ci_scope.classify(["product.json"]) == {
         "full": False,
         "content": False,
         "frontend": True,
+        "release": True,
         "scan_all": False,
     }
-    assert ci_scope.classify(["docs/design/SDD.md"]) == expected
-    assert ci_scope.classify(["docs/design/features/static-release/requirements.md"]) == expected
+    assert ci_scope.classify(["docs/design/SDD.md"]) == {
+        "full": True,
+        "content": False,
+        "frontend": False,
+        "release": False,
+        "scan_all": False,
+    }
+    assert ci_scope.classify(["docs/design/features/static-release/requirements.md"]) == {
+        "full": True,
+        "content": False,
+        "frontend": False,
+        "release": False,
+        "scan_all": False,
+    }
     assert ci_scope.classify([]) == {**expected, "scan_all": True}
     assert ci_scope.classify(["\nmalformed-path"], force_full=False) == {
         "full": True,
         "content": False,
         "frontend": False,
+        "release": True,
         "scan_all": True,
     }
     assert ci_scope.classify(["frontend/src/app.tsx"], force_full=True) == {
         "full": True,
         "content": False,
         "frontend": False,
+        "release": True,
         "scan_all": True,
     }
 
