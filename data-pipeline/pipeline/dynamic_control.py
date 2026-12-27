@@ -68,15 +68,17 @@ def _freeze_payload_digest(freeze: Mapping[str, Any]) -> str:
     return _canonical_digest(payload)
 
 
-def _fetch_github_review(evidence_url: str, freeze_sha256: str) -> dict[str, Any]:
+def _fetch_github_review(evidence_url: str, expected_freeze_sha256: str) -> dict[str, Any]:
     """Resolve an exact GitHub review permalink to its public review record."""
+    if not isinstance(evidence_url, str):
+        raise ValueError("review evidence URL must be a string")
     parsed = urlparse(evidence_url)
     match = re.fullmatch(
         r"/fsantibanezleal/CAOS_Neuraxis/pull/(\d+)",
         parsed.path,
     )
     review_match = re.fullmatch(r"pullrequestreview-(\d+)", parsed.fragment)
-    if parsed.scheme != "https" or parsed.netloc != "github.com" or not match or not review_match:
+    if parsed.scheme != "https" or parsed.netloc != "github.com" or parsed.query or not match or not review_match:
         raise ValueError("review evidence must be an exact Neuraxis GitHub pull-request review permalink")
     api_url = (
         "https://api.github.com/repos/fsantibanezleal/CAOS_Neuraxis/pulls/"
@@ -90,6 +92,8 @@ def _fetch_github_review(evidence_url: str, freeze_sha256: str) -> dict[str, Any
         raise ValueError("GitHub reviewer evidence could not be fetched and verified") from error
     if not isinstance(record, dict):
         raise ValueError("GitHub reviewer evidence returned an invalid record")
+    if f"NXR-DYN-001 freeze sha256:{expected_freeze_sha256}" not in str(record.get("body", "")):
+        raise ValueError("GitHub review body does not attest to the exact frozen payload")
     return record
 
 

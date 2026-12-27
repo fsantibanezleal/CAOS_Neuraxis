@@ -135,7 +135,7 @@ def test_github_review_fetch_uses_exact_review_endpoint_and_rejects_lookalike_ur
             return False
 
         def read(self):
-            return b'{"id": 9, "state": "APPROVED"}'
+            return b'{"id": 9, "state": "APPROVED", "body": "NXR-DYN-001 freeze sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'
 
     def open_request(request, timeout):
         requests.append((request.full_url, timeout))
@@ -151,7 +151,7 @@ def test_github_review_fetch_uses_exact_review_endpoint_and_rejects_lookalike_ur
         ("https://api.github.com/repos/fsantibanezleal/CAOS_Neuraxis/pulls/12/reviews/9", 10)
     ]
     with pytest.raises(ValueError, match="exact Neuraxis GitHub"):
-        dynamic._fetch_github_review("https://evil.example/fsantibanezleal/CAOS_Neuraxis/pull/12#review-9", "b" * 64)
+        dynamic._fetch_github_review("https://evil.example/fsantibanezleal/CAOS_Neuraxis/pull/12#pullrequestreview-9", "b" * 64)
 
 
 def test_generation_requires_disjoint_family_and_tool_schema_lineages():
