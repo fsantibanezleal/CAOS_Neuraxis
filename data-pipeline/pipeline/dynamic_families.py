@@ -272,7 +272,7 @@ def _build_scenario_values(blueprint: FamilyBlueprint, rng: random.Random, opaqu
     if blueprint.domain == "file_transform":
         revision = 2 + nonce % 7
         source, patch, target = opaque("source"), opaque("patch"), opaque("target")
-        public = {"resource_revisions": {source: revision, patch: 1, target: 0}, "resource_roles": {source: "source", patch: "patch", target: "target"}, "staged_base_revision": revision - 1, "patch_status": "staged", "format": "text" if "line" in blueprint.variant or "edit" in blueprint.variant else "structured"}
+        public = {"resource_revisions": {source: revision, patch: 1, target: 0}, "resource_roles": {source: "source", patch: "patch", target: "target"}, "staged_base_revision": revision - 1, "patch_status": "staged", "patch_payload": "patch-" + opaque("patch-payload"), "format": "text" if "line" in blueprint.variant or "edit" in blueprint.variant else "structured"}
         actions = [
             {"id": "rebase_patch", "reads": [source, patch], "writes": [patch]},
             {"id": "apply_staged_patch", "reads": [source, patch], "writes": [target]},
@@ -412,25 +412,33 @@ def generate_scenario(
         raise ValueError("confirmatory scenario generation is locked by NXR-DYN-001")
     if type(seed) is not int or seed < 0:
         raise ValueError("scenario seed must be a nonnegative integer")
-    if registration.split == "pilot" and (not isinstance(scenario_key, bytes) or len(scenario_key) < 32):
-        raise ValueError("pilot scenario generation requires a 256-bit key held outside the policy process and repository")
+    if registration.split in {"validation", "pilot"} and (not isinstance(scenario_key, bytes) or len(scenario_key) < 32):
+        raise ValueError("validation and pilot generation require a split key of at least 256 bits held outside the policy process and repository")
     if scenario_key is not None and (not isinstance(scenario_key, bytes) or len(scenario_key) < 32):
         raise ValueError("scenario_key must contain at least 256 bits")
     factors = {"event_timing": event_timing, "outcome_type": outcome_type, "dependency_relation": dependency_relation}
     if registration.split not in SPLITS:
         raise ValueError("scenario registration has an unknown split")
-    rng = random.Random(seed)
-    # Pilot identities/resources use an external secret so the public episode ID
-    # cannot reveal a low-entropy seed by brute force. Training/validation specs
-    # remain deterministically reproducible and are not confirmatory evidence.
-    salt = scenario_key or hashlib.sha256(f"non-evidence:{registration.family_id}:{seed}".encode("utf-8")).digest()
+    salt = scenario_key or hashlib.sha256(
+        f"non-evidence:{registration.split}:{registration.family_id}".encode("utf-8")
+    ).digest()
+    task_seed = int.from_bytes(
+        hmac.new(salt, f"task:{registration.split}:{registration.family_id}:{seed}".encode(), hashlib.sha256).digest()[:8],
+        "big",
+    )
+    event_seed = int.from_bytes(
+        hmac.new(salt, f"event:{registration.split}:{registration.family_id}:{seed}".encode(), hashlib.sha256).digest()[:8],
+        "big",
+    )
+    task_rng = random.Random(task_seed)
+    event_rng = random.Random(event_seed)
 
     factor_identity = f"{event_timing}:{outcome_type}:{dependency_relation}"
 
     def opaque(label: str) -> str:
         return "r-" + _seeded_token(salt, f"{registration.family_id}:{seed}:{factor_identity}:{label}")
 
-    public, oracle, actions, goal = _build_scenario_values(registration.blueprint, rng, opaque)
+    public, oracle, actions, goal = _build_scenario_values(registration.blueprint, task_rng, opaque)
     _verify_scenario(registration.blueprint, public, oracle, actions, factors)
     unrelated_resource = opaque("unrelated-resource")
     public["resource_revisions"][unrelated_resource] = 1
@@ -456,7 +464,7 @@ def generate_scenario(
         "resource_id": event_resource,
         "resource_role": event_role,
         "resource_scope": dependency_relation,
-        "delay_ms": 0 if outcome_type != "delayed" else 25 + rng.randrange(76),
+        "delay_ms": 0 if outcome_type != "delayed" else 25 + event_rng.randrange(76),
     }
     composition_id = f"{registration.family_id}.e{_seeded_token(salt, f'{registration.family_id}:{seed}:{factor_identity}:episode', size=24)}"
     payload = {
