@@ -5,7 +5,7 @@ Status: preregistration draft committed before confirmatory generation
 Scope: executable software-control tasks with asynchronous events and resource revisions  
 Protocol version: `1.0.0`
 
-This protocol is prospective. The frozen core, semantic-transfer matrix, and event-response audit are prior results and will not be pooled with this evaluation. The event-response audit is post-hoc and is not a pilot for this protocol. No confirmatory episodes may be generated until the protocol, scenario implementation, method set, fitted checkpoints, and acceptance calculations are independently reviewed and their digests are recorded in the run manifest. The committed machine-readable protocol remains marked unauthorized; release authorization belongs only in the separate reviewed freeze receipt and must not be enabled by editing the preregistration.
+This protocol is prospective. The frozen core, semantic-transfer matrix, and event-response audit are prior results and will not be pooled with this evaluation. The event-response audit is post-hoc and is not a pilot for this protocol. No confirmatory episodes may be generated until the protocol, scenario implementation, method set, fitted checkpoints, and acceptance calculations are independently reviewed and their digests are recorded in the run manifest. The committed machine-readable protocol remains marked unauthorized; release authorization belongs only in the separate reviewed freeze receipt and must not be enabled by editing the preregistration. Each recorded reviewer approval must bind that authorization alongside the protocol, family, method and power digests.
 
 ## Research question
 
