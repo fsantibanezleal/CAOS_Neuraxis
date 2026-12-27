@@ -164,7 +164,7 @@ class DynamicFamilyEnvironment:
             if role == "source":
                 payload["data"] = {"text": f"source revision {revision}\n", "dependency_lock": f"lock-{revision}"}
             elif role == "patch":
-                payload["data"] = {"base_revision": self._scenario_public.get("staged_base_revision", 0), "append": f"patch-{self.scenario.seed}\n"}
+                payload["data"] = {"base_revision": self._scenario_public.get("staged_base_revision", 0), "append": self._scenario_public["patch_payload"] + "\n"}
             elif role in {"left", "right", "root"}:
                 payload["data"] = {"artifact": f"{role}-{revision}"}
             elif role in {"request", "goal"}:

@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 
 import pytest
@@ -126,10 +127,32 @@ def test_adversarial_scenario_generation_is_replayable_and_seed_sensitive():
 def test_pilot_scenario_requires_private_key_and_opaque_episode_id():
     registration = next(row for row in family_registry() if row.split == "pilot")
     factors = dict(seed=23, event_timing="before_dispatch", outcome_type="success", dependency_relation="current_plan")
-    with pytest.raises(ValueError, match="256-bit key"):
+    with pytest.raises(ValueError, match="split key of at least 256 bits"):
         generate_scenario(registration, **factors)
     scenario = generate_scenario(registration, scenario_key=TEST_ONLY_SCENARIO_KEY, **factors)
     assert "23" not in scenario.composition_id
+
+
+def test_validation_and_pilot_require_split_keys_and_hide_raw_seed_content():
+    validations = [row for row in family_registry() if row.split == "validation"]
+    pilots = [row for row in family_registry() if row.split == "pilot"]
+    factors = dict(seed=88, event_timing="before_dispatch", outcome_type="success", dependency_relation="current_plan")
+    for registration in (validations[0], pilots[0]):
+        with pytest.raises(ValueError, match="split key of at least 256 bits"):
+            generate_scenario(registration, **factors)
+    scenario = generate_scenario(validations[0], scenario_key=TEST_ONLY_SCENARIO_KEY, **factors)
+    assert scenario.public_state["patch_payload"] != "patch-88"
+    assert "patch-88" not in json.dumps(scenario.public_state, sort_keys=True)
+
+
+def test_identical_numeric_seed_is_independently_keyed_by_split():
+    registrations = family_registry()
+    train = next(row for row in registrations if row.split == "train" and row.blueprint.domain == "file_transform")
+    validation = next(row for row in registrations if row.split == "validation" and row.blueprint.domain == "file_transform")
+    factors = dict(seed=15, event_timing="before_dispatch", outcome_type="success", dependency_relation="current_plan")
+    train_scenario = generate_scenario(train, **factors)
+    validation_scenario = generate_scenario(validation, scenario_key=TEST_ONLY_SCENARIO_KEY, **factors)
+    assert train_scenario.public_state["patch_payload"] != validation_scenario.public_state["patch_payload"]
 
 
 def test_adversarial_confirmatory_scenario_generation_fails_closed():
