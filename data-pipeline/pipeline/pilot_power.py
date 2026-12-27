@@ -199,8 +199,9 @@ def validate_pilot_inventory(
                 or any(
                     not isinstance(effect, dict)
                     or effect.get("status") != "completed_verified"
-                    or not isinstance(effect.get("evidence"), dict)
-                    or not effect["evidence"]
+                    or not isinstance(effect.get("outcome"), dict)
+                    or not isinstance(effect["outcome"].get("evidence"), dict)
+                    or not effect["outcome"]["evidence"]
                     for effect in effects
                 )
             ):

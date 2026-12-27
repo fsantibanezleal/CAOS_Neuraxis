@@ -99,7 +99,7 @@ def test_pilot_power_accepts_complete_hashed_matched_receipts_when_sources_repla
                 "status": "verified_success",
                 "success": True,
                 "verification": {"verified": True, "success": True},
-                "effect_receipts": [{"status": "completed_verified", "evidence": {"receipt_id": condition_id}}],
+                "effect_receipts": [{"status": "completed_verified", "outcome": {"evidence": {"receipt_id": condition_id}}}],
             }
             payload["content_sha256"] = digest(payload)
             name = f"{scenario.composition_id}--{condition_id}.json"

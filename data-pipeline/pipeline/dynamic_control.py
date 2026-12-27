@@ -91,8 +91,10 @@ def _validate_freeze(config: Mapping[str, Any], registry: list[dict[str, str]], 
     committed_config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     if dict(config) != committed_config:
         raise ValueError("runtime protocol config differs from the committed lock file")
-    if config.get("confirmatory_generation_authorized") is not True:
-        raise ValueError("confirmatory test generation is locked by the protocol")
+    if config.get("confirmatory_generation_authorized") is not False:
+        raise ValueError("the committed protocol lock must remain prospective and immutable")
+    if freeze.get("generation_authorized") is not True:
+        raise ValueError("confirmatory test generation is locked until the reviewed freeze authorizes it")
     if len(salt) != 32:
         raise ValueError("the held-out randomization salt must contain exactly 32 bytes")
     if freeze.get("protocol_sha256") != protocol_digest():

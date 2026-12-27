@@ -23,6 +23,7 @@ from pipeline.dynamic_runner import (
     RunBudget,
     ScheduledEvent,
     load_record,
+    digest,
 )
 from pipeline.planfence import InputRecord, Plan
 
@@ -81,9 +82,10 @@ class FakeExposureRecorder:
 
 
 class FixtureEnvironment:
-    def __init__(self, *, verified=True, success=True):
+    def __init__(self, *, verified=True, success=True, close_delay_s=0):
         self.verified = verified
         self.success = success
+        self.close_delay_s = close_delay_s
         self.events = []
         self.action_count = 0
         self.exposure_recorder = None
@@ -110,6 +112,8 @@ class FixtureEnvironment:
         )
 
     def apply_event(self, event):
+        if event.delay_ms:
+            time.sleep(event.delay_ms / 1000)
         self.events.append(event.event_id)
         if self.exposure_recorder is not None:
             self.exposure_recorder.observe_revision("fixture-window", source_id="fixture", source_sequence=len(self.events), resource_id="r", revision=len(self.events))
@@ -122,7 +126,8 @@ class FixtureEnvironment:
         return self.action_count > 0
 
     def close(self):
-        pass
+        if self.close_delay_s:
+            time.sleep(self.close_delay_s)
 
 
 class FixtureFamily:
@@ -317,6 +322,44 @@ def test_policy_startup_is_bounded_by_episode_deadline(tmp_path):
     # Spawn startup is host-dependent on Windows; the contract is fail-closed
     # before any native effect, with this generous bound guarding a stuck worker.
     assert time.perf_counter() - started < 5
+
+
+def test_untrusted_in_process_policy_cannot_receive_environment_object(tmp_path):
+    class BindingPolicy(FixturePolicy):
+        def __init__(self):
+            super().__init__()
+            self.received_environment = None
+
+        def bind_environment(self, environment):
+            self.received_environment = environment
+
+    policy = BindingPolicy()
+    result = DynamicEpisodeRunner(tmp_path).run_episode(
+        make_identity(), "M01", FixtureFamily(), policy, FakeRuntime(), (), RunBudget(1000, 1, 1), make_lineage()
+    )
+
+    assert result["status"] == "runner_error"
+    assert result["failure"]["type"] == "TypeError"
+    assert policy.received_environment is None
+
+
+def test_success_that_exceeds_deadline_during_cleanup_is_not_counted_as_success(tmp_path):
+    result = DynamicEpisodeRunner(tmp_path).run_episode(
+        make_identity(),
+        "M01",
+        FixtureFamily(close_delay_s=0.15),
+        FixturePolicy(),
+        FakeRuntime(),
+        (),
+        RunBudget(100, 1, 1),
+        make_lineage(),
+    )
+
+    assert result["verification"]["verified"] is True
+    assert result["verification"]["success"] is True
+    assert result["status"] == "deadline_exceeded"
+    assert result["success"] is False
+    assert result["failure"]["phase"] == "episode_deadline"
 
 
 def test_reflexmesh_method_adapter_preserves_m12_decision_shape(monkeypatch, tmp_path):
@@ -697,7 +740,7 @@ def test_matched_replay_rejects_missing_duplicate_changed_budget_and_hash_tamper
     budget = RunBudget(5000, 2, 2)
     records = []
     for condition in ("M01", "M02"):
-        policy = FixturePolicy("stop")
+        policy = FixturePolicy()
         policy.condition_id = condition
         records.append(runner.run_episode(make_identity(), condition, FixtureFamily(), policy, FakeRuntime(), (), budget, make_lineage(condition[0])))
 
@@ -708,6 +751,20 @@ def test_matched_replay_rejects_missing_duplicate_changed_budget_and_hash_tamper
         runner.verify_replay([records[0], records[0]], ("M01", "M02"), budget)
     with pytest.raises(ValueError, match="budget"):
         runner.verify_replay(records, ("M01", "M02"), RunBudget(5001, 2, 2))
+    changed_budget = json.loads(json.dumps(records))
+    changed_budget[0]["budget"]["maximum_tool_calls"] = 100
+    unsigned_budget = dict(changed_budget[0])
+    unsigned_budget.pop("content_sha256")
+    changed_budget[0]["content_sha256"] = digest(unsigned_budget)
+    with pytest.raises(ValueError, match="budget"):
+        runner.verify_replay(changed_budget, ("M01", "M02"), budget)
+    missing_receipt = json.loads(json.dumps(records))
+    missing_receipt[0]["effect_receipts"] = []
+    unsigned_receipt = dict(missing_receipt[0])
+    unsigned_receipt.pop("content_sha256")
+    missing_receipt[0]["content_sha256"] = digest(unsigned_receipt)
+    with pytest.raises(ValueError, match="effect receipts"):
+        runner.verify_replay(missing_receipt, ("M01", "M02"), budget)
     changed = json.loads(json.dumps(records))
     changed[0]["status"] = "tampered"
     with pytest.raises(ValueError, match="hash"):
