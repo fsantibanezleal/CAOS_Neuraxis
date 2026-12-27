@@ -610,6 +610,8 @@ class DynamicEpisodeRunner:
                 exposure_started = True
             bind_environment = getattr(policy, "bind_environment", None)
             if callable(bind_environment):
+                if not isinstance(policy, PlanFenceReferenceAdapter):
+                    raise TypeError("only the trusted PlanFence reference may receive evaluator context")
                 bind_environment(environment)
             action_index = 0
             while not environment.is_terminal():
@@ -682,8 +684,6 @@ class DynamicEpisodeRunner:
                             if callable(complete):
                                 complete(item.event_id)
                             return
-                        if item.delay_ms:
-                            time.sleep(item.delay_ms / 1000)
                         apply(item)
 
                     thread = threading.Thread(target=fire, daemon=True)
@@ -783,6 +783,13 @@ class DynamicEpisodeRunner:
                 except Exception as error:
                     # Optional data capture must not change the task outcome.
                     exposure_capture = {"capture_error": type(error).__name__}
+            if status == "verified_success" and time.perf_counter() > deadline:
+                failure = {
+                    "phase": "episode_deadline",
+                    "type": "TimeoutError",
+                    "message": "verified completion and cleanup exceeded the preregistered episode deadline",
+                }
+                status = "deadline_exceeded"
 
         payload: dict[str, Any] = {
             "schema": SCHEMA_VERSION,
@@ -893,10 +900,40 @@ class DynamicEpisodeRunner:
         }
         if len(family_runtime_lineage) != 1:
             raise ValueError("matched block family, environment, or runtime lineage differs")
-        if any(record.get("budget_sha256") != budget.budget_id for record in records):
+        if any(
+            record.get("budget_sha256") != budget.budget_id
+            or record.get("budget") != asdict(budget)
+            for record in records
+        ):
             raise ValueError("matched block budget differs across conditions")
         if any(not DynamicEpisodeRunner.verify_record(record) for record in records):
             raise ValueError("episode evidence content hash is invalid")
+        for record in records:
+            verification = record.get("verification")
+            effects = record.get("effect_receipts")
+            successful = record.get("status") == "verified_success"
+            if (
+                type(record.get("success")) is not bool
+                or record.get("success") != successful
+                or not isinstance(verification, dict)
+                or type(verification.get("success")) is not bool
+                or not isinstance(effects, list)
+            ):
+                raise ValueError("matched block has inconsistent success, verification, or effect receipts")
+            if successful and (
+                verification.get("verified") is not True
+                or verification.get("success") is not True
+                or not effects
+                or any(
+                    not isinstance(effect, dict)
+                    or effect.get("status") != "completed_verified"
+                    or not isinstance(effect.get("outcome"), dict)
+                    or not isinstance(effect["outcome"].get("evidence"), dict)
+                    or not effect["outcome"]["evidence"]
+                    for effect in effects
+                )
+            ):
+                raise ValueError("successful matched episode lacks independently verified effect receipts")
 
 
 def load_record(path: str | Path) -> dict[str, Any]:
