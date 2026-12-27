@@ -195,8 +195,12 @@ def _validate_freeze(config: Mapping[str, Any], registry: list[dict[str, str]], 
     expected_protocol = freeze["protocol_sha256"]
     expected_families = freeze["family_registry_sha256"]
     for reviewer in reviewers:
-        if not isinstance(reviewer, dict) or reviewer.get("approved") is not True:
-            raise ValueError("reviewer approval record is incomplete")
+        if (
+            not isinstance(reviewer, dict)
+            or reviewer.get("approved") is not True
+            or reviewer.get("generation_authorized") is not True
+        ):
+            raise ValueError("reviewer approval must bind confirmatory-generation authorization")
         reviewer_id = reviewer.get("reviewer_id")
         if not isinstance(reviewer_id, str) or not reviewer_id or reviewer_id == author:
             raise ValueError("reviewers must be identified separately from the author")

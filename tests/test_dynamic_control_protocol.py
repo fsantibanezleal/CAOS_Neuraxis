@@ -62,6 +62,7 @@ def valid_freeze(registry, salt, config, receipt):
         {
             "reviewer_id": reviewer,
             "approved": True,
+            "generation_authorized": True,
             "protocol_sha256": protocol_hash,
             "family_registry_sha256": family_hash,
             "method_registry_sha256": methods_hash,
@@ -167,6 +168,25 @@ def test_freeze_rejects_salt_and_reviewer_drift(tmp_path, monkeypatch):
         dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=b"y" * 32, compositions_per_family=54)
     freeze["reviewers"] = freeze["reviewers"][:1]
     with pytest.raises(ValueError, match="two independent"):
+        dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
+
+
+def test_freeze_rejects_authorization_not_attested_by_each_reviewer(tmp_path, monkeypatch):
+    config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
+    config_path = tmp_path / "dynamic-control.json"
+    protocol_path = tmp_path / "protocol.md"
+    receipt_path = tmp_path / "power-calculation.json"
+    receipt = write_power_receipt(receipt_path)
+    config_path.write_text(json.dumps(config, sort_keys=True), encoding="utf-8")
+    protocol_path.write_text("independently reviewed protocol", encoding="utf-8")
+    monkeypatch.setattr(dynamic, "CONFIG_PATH", config_path)
+    monkeypatch.setattr(dynamic, "PROTOCOL_PATH", protocol_path)
+    monkeypatch.setattr(dynamic, "POWER_RECEIPT_PATH", receipt_path)
+    registry = family_registry()
+    salt = bytes(range(32))
+    freeze = valid_freeze(registry, salt, config, receipt)
+    freeze["reviewers"][0]["generation_authorized"] = False
+    with pytest.raises(ValueError, match="bind confirmatory-generation authorization"):
         dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
 
 
