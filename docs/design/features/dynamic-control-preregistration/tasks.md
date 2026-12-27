@@ -2,7 +2,7 @@
 
 ## Current convergence
 
-**Not converged.** The protocol, split-disjoint scenario specifications, eight executable synthetic family environments, dynamic runner, raw validation comparator selector, pilot-record validator, and power planner are implemented. They are infrastructure, not completed evidence-bearing study stages. No qualifying external validation inventory, pilot inventory, power receipt, or independent review records are present; confirmatory generation remains locked. Do not close issue #121 or claim efficacy.
+**Not converged.** The protocol, split-disjoint scenario specifications, eight executable synthetic workflow structures, dynamic runner, raw validation comparator selector, pilot-record validator, and power planner are implemented. The 32 split-specific fixture labels reuse those eight structures and are not independent authored families. They are infrastructure, not completed evidence-bearing study stages. No qualifying independently authored family set, external validation inventory, pilot inventory, power receipt, or independent review records are present; confirmatory generation remains locked. Do not close issue #121 or claim efficacy.
 
 ## Tasks
 

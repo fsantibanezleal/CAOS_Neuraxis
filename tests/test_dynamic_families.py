@@ -50,6 +50,22 @@ def test_adversarial_registry_has_disjoint_families_and_schemas_for_all_splits()
         assert len({row.blueprint.contract_id for row in rows}) == 8
         assert len({row.blueprint.verifier_id for row in rows}) == 8
 
+    # Split-specific labels and digests do not establish independent family
+    # mechanisms. The current registry has eight executable structures reused
+    # across splits; confirmatory study eligibility needs separate authorship.
+    mechanism_signatures = {
+        (
+            row.blueprint.domain,
+            row.blueprint.task_shape,
+            row.blueprint.dependencies,
+            row.blueprint.action_ids,
+            row.blueprint.invariant_ids,
+            row.blueprint.unsafe_counterfactual,
+        )
+        for row in registry
+    }
+    assert len(mechanism_signatures) == 8
+
 
 def test_adversarial_registry_rejects_duplicate_lineage_and_missing_counterfactual():
     registry = list(family_registry())
