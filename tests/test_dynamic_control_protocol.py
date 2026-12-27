@@ -75,6 +75,7 @@ def valid_freeze(registry, salt, config, receipt):
         for index, reviewer in enumerate(("reviewer-a", "reviewer-b"), start=1)
     ]
     return {
+        "generation_authorized": True,
         "author_id": "author",
         "protocol_sha256": protocol_hash,
         "family_registry_sha256": family_hash,
@@ -117,7 +118,6 @@ def test_generation_requires_disjoint_family_and_tool_schema_lineages():
 
 def test_frozen_generation_covers_all_54_factorial_cells_and_repeats_exactly(tmp_path, monkeypatch):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
-    config["confirmatory_generation_authorized"] = True
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
     receipt_path = tmp_path / "power-calculation.json"
@@ -151,7 +151,6 @@ def test_frozen_generation_covers_all_54_factorial_cells_and_repeats_exactly(tmp
 
 def test_freeze_rejects_salt_and_reviewer_drift(tmp_path, monkeypatch):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
-    config["confirmatory_generation_authorized"] = True
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
     receipt_path = tmp_path / "power-calculation.json"
@@ -173,7 +172,6 @@ def test_freeze_rejects_salt_and_reviewer_drift(tmp_path, monkeypatch):
 
 def test_freeze_rejects_fabricated_or_changed_power_receipt_digest(tmp_path, monkeypatch):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
-    config["confirmatory_generation_authorized"] = True
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
     receipt_path = tmp_path / "power-calculation.json"
@@ -199,7 +197,6 @@ def test_freeze_rejects_fabricated_or_changed_power_receipt_digest(tmp_path, mon
 
 def test_adversarial_freeze_rejects_baseline_or_validation_selection_receipt_drift(tmp_path, monkeypatch):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
-    config["confirmatory_generation_authorized"] = True
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
     receipt_path = tmp_path / "power-calculation.json"
@@ -224,7 +221,6 @@ def test_adversarial_freeze_rejects_baseline_or_validation_selection_receipt_dri
 
 def test_adversarial_freeze_rejects_power_receipt_metadata_changed_without_digest_update(tmp_path, monkeypatch):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
-    config["confirmatory_generation_authorized"] = True
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
     receipt_path = tmp_path / "power-calculation.json"
@@ -246,7 +242,6 @@ def test_adversarial_freeze_rejects_power_receipt_metadata_changed_without_diges
 
 def test_freeze_rejects_sample_size_split_or_resource_cap_drift(tmp_path, monkeypatch):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
-    config["confirmatory_generation_authorized"] = True
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
     receipt_path = tmp_path / "power-calculation.json"

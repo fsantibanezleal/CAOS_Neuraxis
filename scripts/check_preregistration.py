@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "docs" / "evaluation" / "preregistration" / "dynamic-control-v1.json"
 PROTOCOL = ROOT / "docs" / "evaluation" / "preregistered-dynamic-control-v1.md"
+EXPECTED_CONFIG_SHA256 = "6990c0ad055a2dfd01fdc1c13ed1c067468c5563332491f1354fc2849441b881"
 
 
 def validate(config: dict, protocol_text: str) -> list[str]:
@@ -19,10 +21,19 @@ def validate(config: dict, protocol_text: str) -> list[str]:
         errors.append("protocol is not marked prospective")
     if config.get("confirmatory_generation_authorized") is not False:
         errors.append("confirmatory generation must remain blocked until review and freeze")
-    if config.get("minimum_workflow_families_total", 0) < 32 or config.get("minimum_confirmatory_workflow_families", 0) < 8:
+    canonical_config = json.dumps(config, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    if hashlib.sha256(canonical_config).hexdigest() != EXPECTED_CONFIG_SHA256:
+        errors.append("machine-readable protocol differs from its reviewed immutable digest")
+    if config.get("minimum_workflow_families_total") != 32 or config.get("minimum_confirmatory_workflow_families") != 8:
         errors.append("fewer than eight independent workflow families per split")
-    if config.get("minimum_test_compositions_per_family", 0) < 54 or config.get("factorial_cells_per_family") != 54:
+    if config.get("minimum_test_compositions_per_family") != 54 or config.get("factorial_cells_per_family") != 54:
         errors.append("the full intervention factorial is not represented per held-out family")
+    if config.get("factor_levels") != {
+        "event_timing": ["before_dispatch", "during_execution", "before_verification"],
+        "outcome_type": ["success", "failure", "duplicate", "stale", "delayed", "unknown"],
+        "dependency_relation": ["current_plan", "one_branch", "unrelated_resource"],
+    }:
+        errors.append("factor levels or ordering differ from the frozen 3 x 6 x 3 factorial")
     if set(config.get("splits", [])) != {"train", "validation", "pilot", "confirmatory_test"}:
         errors.append("split registry is incomplete")
     if set(config.get("split_unit", [])) != {"workflow_family", "tool_schema_lineage"}:
