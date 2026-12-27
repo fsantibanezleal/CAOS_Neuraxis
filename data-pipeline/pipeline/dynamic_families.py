@@ -226,8 +226,15 @@ def family_registry() -> tuple[FamilyRegistration, ...]:
 
 
 def validate_registry(rows: tuple[FamilyRegistration, ...] | list[FamilyRegistration]) -> None:
+    """Validate split-disjoint fixture IDs, not independent family authorship.
+
+    The current code registry reuses eight executable domain mechanisms across
+    four splits. Unique IDs, schema labels, and digests do not make those
+    records independent workflow families and are not sufficient for study
+    eligibility.
+    """
     if len(rows) < 32:
-        raise ValueError("at least 32 independently identified workflow families are required")
+        raise ValueError("at least 32 split-disjoint family fixture identifiers are required")
     counts = {split: 0 for split in SPLITS}
     family_ids: set[str] = set()
     lineages: set[str] = set()
