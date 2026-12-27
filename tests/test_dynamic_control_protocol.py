@@ -14,6 +14,21 @@ from pipeline import dynamic_control as dynamic  # noqa: E402
 from pipeline.power import paired_binary_power_plan  # noqa: E402
 
 
+@pytest.fixture
+def fake_github_review_api(monkeypatch):
+    def fetch_review(evidence_url, freeze_sha256):
+        review_id = int(evidence_url.rsplit("pullrequestreview-", 1)[1])
+        reviewer_id = f"reviewer-{chr(96 + review_id)}"
+        return {
+            "user": {"login": reviewer_id},
+            "state": "APPROVED",
+            "commit_id": "a" * 40,
+            "body": f"NXR-DYN-001 freeze sha256:{freeze_sha256}",
+        }
+
+    monkeypatch.setattr(dynamic, "_fetch_github_review", fetch_review)
+
+
 def family_registry():
     return [
         {
@@ -58,26 +73,10 @@ def valid_freeze(registry, salt, config, receipt):
     methods_hash = dynamic._canonical_digest(methods)
     power_hash = receipt["sha256"]
     pilot_hash = receipt["pilot_evidence_sha256"]
-    reviewers = [
-        {
-            "reviewer_id": reviewer,
-            "approved": True,
-            "generation_authorized": True,
-            "protocol_sha256": protocol_hash,
-            "family_registry_sha256": family_hash,
-            "method_registry_sha256": methods_hash,
-            "power_calculation_sha256": power_hash,
-            "pilot_evidence_sha256": pilot_hash,
-            "baseline_condition_id": receipt["baseline_condition_id"],
-            "candidate_condition_id": receipt["candidate_condition_id"],
-            "validation_selection_sha256": receipt["validation_selection_sha256"],
-            "evidence_url": f"https://github.com/fsantibanezleal/CAOS_Neuraxis/pull/{index}#review",
-        }
-        for index, reviewer in enumerate(("reviewer-a", "reviewer-b"), start=1)
-    ]
-    return {
+    freeze = {
         "generation_authorized": True,
-        "author_id": "author",
+        "author_id": "study-author",
+        "freeze_commit_sha": "a" * 40,
         "protocol_sha256": protocol_hash,
         "family_registry_sha256": family_hash,
         "generator_sha256": hashlib.sha256(Path(dynamic.__file__).read_bytes()).hexdigest(),
@@ -96,14 +95,63 @@ def valid_freeze(registry, salt, config, receipt):
         "sealed_split": "confirmatory_test",
         "estimated_gpu_hours": 12.0,
         "estimated_external_cache_gb": 10.0,
-        "reviewers": reviewers,
     }
+    freeze["freeze_sha256"] = dynamic._freeze_payload_digest(freeze)
+    freeze["reviewers"] = [
+        {
+            "reviewer_id": reviewer,
+            "approved": True,
+            "generation_authorized": True,
+            "freeze_sha256": freeze["freeze_sha256"],
+            "protocol_sha256": protocol_hash,
+            "family_registry_sha256": family_hash,
+            "method_registry_sha256": methods_hash,
+            "power_calculation_sha256": power_hash,
+            "pilot_evidence_sha256": pilot_hash,
+            "baseline_condition_id": receipt["baseline_condition_id"],
+            "candidate_condition_id": receipt["candidate_condition_id"],
+            "validation_selection_sha256": receipt["validation_selection_sha256"],
+            "evidence_url": f"https://github.com/fsantibanezleal/CAOS_Neuraxis/pull/{index}#pullrequestreview-{index}",
+        }
+        for index, reviewer in enumerate(("reviewer-a", "reviewer-b"), start=1)
+    ]
+    return freeze
 
 
 def test_adversarial_confirmatory_generation_is_locked_in_current_protocol():
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
     with pytest.raises(ValueError, match="locked"):
         dynamic.generate_confirmatory_specs(config, family_registry(), {}, test_salt=b"x" * 32, compositions_per_family=54)
+
+
+def test_github_review_fetch_uses_exact_review_endpoint_and_rejects_lookalike_urls(monkeypatch):
+    requests = []
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return b'{"id": 9, "state": "APPROVED"}'
+
+    def open_request(request, timeout):
+        requests.append((request.full_url, timeout))
+        return Response()
+
+    monkeypatch.setattr(dynamic.urllib.request, "urlopen", open_request)
+    result = dynamic._fetch_github_review(
+        "https://github.com/fsantibanezleal/CAOS_Neuraxis/pull/12#pullrequestreview-9",
+        "b" * 64,
+    )
+    assert result["id"] == 9
+    assert requests == [
+        ("https://api.github.com/repos/fsantibanezleal/CAOS_Neuraxis/pulls/12/reviews/9", 10)
+    ]
+    with pytest.raises(ValueError, match="exact Neuraxis GitHub"):
+        dynamic._fetch_github_review("https://evil.example/fsantibanezleal/CAOS_Neuraxis/pull/12#review-9", "b" * 64)
 
 
 def test_generation_requires_disjoint_family_and_tool_schema_lineages():
@@ -117,7 +165,7 @@ def test_generation_requires_disjoint_family_and_tool_schema_lineages():
         dynamic._validate_registry(registry)
 
 
-def test_frozen_generation_covers_all_54_factorial_cells_and_repeats_exactly(tmp_path, monkeypatch):
+def test_frozen_generation_covers_all_54_factorial_cells_and_repeats_exactly(tmp_path, monkeypatch, fake_github_review_api):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
@@ -150,7 +198,7 @@ def test_frozen_generation_covers_all_54_factorial_cells_and_repeats_exactly(tmp
         assert len(cells) == 54
 
 
-def test_freeze_rejects_salt_and_reviewer_drift(tmp_path, monkeypatch):
+def test_freeze_rejects_salt_and_reviewer_drift(tmp_path, monkeypatch, fake_github_review_api):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
@@ -171,7 +219,7 @@ def test_freeze_rejects_salt_and_reviewer_drift(tmp_path, monkeypatch):
         dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
 
 
-def test_freeze_rejects_authorization_not_attested_by_each_reviewer(tmp_path, monkeypatch):
+def test_freeze_rejects_authorization_not_attested_by_each_reviewer(tmp_path, monkeypatch, fake_github_review_api):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
@@ -189,8 +237,22 @@ def test_freeze_rejects_authorization_not_attested_by_each_reviewer(tmp_path, mo
     with pytest.raises(ValueError, match="bind confirmatory-generation authorization"):
         dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
 
+    freeze = valid_freeze(registry, salt, config, receipt)
+    monkeypatch.setattr(
+        dynamic,
+        "_fetch_github_review",
+        lambda _url, _digest: {
+            "user": {"login": "reviewer-a"},
+            "state": "COMMENTED",
+            "commit_id": "a" * 40,
+            "body": f"NXR-DYN-001 freeze sha256:{freeze['freeze_sha256']}",
+        },
+    )
+    with pytest.raises(ValueError, match="GitHub review must be an approval"):
+        dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
 
-def test_freeze_rejects_fabricated_or_changed_power_receipt_digest(tmp_path, monkeypatch):
+
+def test_freeze_rejects_fabricated_or_changed_power_receipt_digest(tmp_path, monkeypatch, fake_github_review_api):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
@@ -215,7 +277,7 @@ def test_freeze_rejects_fabricated_or_changed_power_receipt_digest(tmp_path, mon
         )
 
 
-def test_adversarial_freeze_rejects_baseline_or_validation_selection_receipt_drift(tmp_path, monkeypatch):
+def test_adversarial_freeze_rejects_baseline_or_validation_selection_receipt_drift(tmp_path, monkeypatch, fake_github_review_api):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
@@ -239,7 +301,7 @@ def test_adversarial_freeze_rejects_baseline_or_validation_selection_receipt_dri
         dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
 
 
-def test_adversarial_freeze_rejects_power_receipt_metadata_changed_without_digest_update(tmp_path, monkeypatch):
+def test_adversarial_freeze_rejects_power_receipt_metadata_changed_without_digest_update(tmp_path, monkeypatch, fake_github_review_api):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
@@ -260,7 +322,7 @@ def test_adversarial_freeze_rejects_power_receipt_metadata_changed_without_diges
         dynamic.generate_confirmatory_specs(config, registry, freeze, test_salt=salt, compositions_per_family=54)
 
 
-def test_freeze_rejects_sample_size_split_or_resource_cap_drift(tmp_path, monkeypatch):
+def test_freeze_rejects_sample_size_split_or_resource_cap_drift(tmp_path, monkeypatch, fake_github_review_api):
     config = json.loads(dynamic.CONFIG_PATH.read_text(encoding="utf-8"))
     config_path = tmp_path / "dynamic-control.json"
     protocol_path = tmp_path / "protocol.md"
