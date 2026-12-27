@@ -12,9 +12,13 @@ import hmac
 import itertools
 import json
 import math
+import re
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -57,6 +61,36 @@ def protocol_digest() -> str:
 
 def _valid_digest(value: Any) -> bool:
     return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
+def _freeze_payload_digest(freeze: Mapping[str, Any]) -> str:
+    payload = {key: value for key, value in freeze.items() if key not in {"reviewers", "freeze_sha256"}}
+    return _canonical_digest(payload)
+
+
+def _fetch_github_review(evidence_url: str, freeze_sha256: str) -> dict[str, Any]:
+    """Resolve an exact GitHub review permalink to its public review record."""
+    parsed = urlparse(evidence_url)
+    match = re.fullmatch(
+        r"/fsantibanezleal/CAOS_Neuraxis/pull/(\d+)",
+        parsed.path,
+    )
+    review_match = re.fullmatch(r"pullrequestreview-(\d+)", parsed.fragment)
+    if parsed.scheme != "https" or parsed.netloc != "github.com" or not match or not review_match:
+        raise ValueError("review evidence must be an exact Neuraxis GitHub pull-request review permalink")
+    api_url = (
+        "https://api.github.com/repos/fsantibanezleal/CAOS_Neuraxis/pulls/"
+        f"{match.group(1)}/reviews/{review_match.group(1)}"
+    )
+    request = urllib.request.Request(api_url, headers={"Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            record = json.loads(response.read().decode("utf-8"))
+    except (OSError, urllib.error.URLError, json.JSONDecodeError) as error:
+        raise ValueError("GitHub reviewer evidence could not be fetched and verified") from error
+    if not isinstance(record, dict):
+        raise ValueError("GitHub reviewer evidence returned an invalid record")
+    return record
 
 
 def _validate_registry(registry: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -189,8 +223,20 @@ def _validate_freeze(config: Mapping[str, Any], registry: list[dict[str, str]], 
         raise ValueError("power receipt is missing a valid planning estimate within the registered GPU cap")
     reviewers = freeze.get("reviewers")
     author = freeze.get("author_id")
-    if not isinstance(author, str) or not author or not isinstance(reviewers, list) or len(reviewers) < 2:
+    if (
+        not isinstance(author, str)
+        or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37})", author)
+        or not isinstance(reviewers, list)
+        or len(reviewers) < 2
+    ):
         raise ValueError("two independent reviewer records are required before generation")
+    if (
+        not _valid_digest(freeze.get("freeze_sha256"))
+        or freeze.get("freeze_sha256") != _freeze_payload_digest(freeze)
+        or not isinstance(freeze.get("freeze_commit_sha"), str)
+        or not re.fullmatch(r"[0-9a-f]{40}", freeze["freeze_commit_sha"])
+    ):
+        raise ValueError("reviewed freeze must bind its complete payload and source commit")
     reviewer_ids = set()
     expected_protocol = freeze["protocol_sha256"]
     expected_families = freeze["family_registry_sha256"]
@@ -202,12 +248,17 @@ def _validate_freeze(config: Mapping[str, Any], registry: list[dict[str, str]], 
         ):
             raise ValueError("reviewer approval must bind confirmatory-generation authorization")
         reviewer_id = reviewer.get("reviewer_id")
-        if not isinstance(reviewer_id, str) or not reviewer_id or reviewer_id == author:
+        if (
+            not isinstance(reviewer_id, str)
+            or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37})", reviewer_id)
+            or reviewer_id.casefold() == author.casefold()
+        ):
             raise ValueError("reviewers must be identified separately from the author")
-        if reviewer_id in reviewer_ids:
+        if reviewer_id.casefold() in reviewer_ids:
             raise ValueError("reviewer identities must be distinct")
         if (
-            reviewer.get("protocol_sha256") != expected_protocol
+            reviewer.get("freeze_sha256") != freeze["freeze_sha256"]
+            or reviewer.get("protocol_sha256") != expected_protocol
             or reviewer.get("family_registry_sha256") != expected_families
             or reviewer.get("method_registry_sha256") != freeze.get("method_registry_sha256")
             or reviewer.get("power_calculation_sha256") != freeze.get("power_calculation_sha256")
@@ -217,9 +268,19 @@ def _validate_freeze(config: Mapping[str, Any], registry: list[dict[str, str]], 
             or reviewer.get("validation_selection_sha256") != freeze.get("validation_selection_sha256")
         ):
             raise ValueError("reviewers must approve the exact frozen protocol, methods, families, pilot data, validation-selected baseline, and power calculation")
-        if not isinstance(reviewer.get("evidence_url"), str) or not reviewer["evidence_url"].startswith("https://"):
-            raise ValueError("reviewer evidence must link to a recorded review")
-        reviewer_ids.add(reviewer_id)
+        record = _fetch_github_review(reviewer.get("evidence_url", ""), freeze["freeze_sha256"])
+        login = record.get("user", {}).get("login") if isinstance(record.get("user"), dict) else None
+        token = f"NXR-DYN-001 freeze sha256:{freeze['freeze_sha256']}"
+        if (
+            not isinstance(login, str)
+            or login.casefold() != reviewer_id.casefold()
+            or record.get("state") != "APPROVED"
+            or record.get("commit_id") != freeze["freeze_commit_sha"]
+            or not isinstance(record.get("body"), str)
+            or token not in record["body"]
+        ):
+            raise ValueError("GitHub review must be an approval by the named reviewer for the frozen commit and digest")
+        reviewer_ids.add(reviewer_id.casefold())
 
 
 def generate_confirmatory_specs(
